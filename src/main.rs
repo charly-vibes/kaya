@@ -347,6 +347,14 @@ fn main() -> ExitCode {
     if genesis::cli::maybe_print_version_json("kaya", env!("CARGO_PKG_VERSION")) {
         return ExitCode::SUCCESS;
     }
+    // Release-aware update notice (genesis-2ex): fail-silent, cached-passive,
+    // stderr-only — stdout envelope bytes are identical either way. The
+    // kaya-side escape hatch complements the mechanism's own CI-awareness.
+    if std::env::var("KAYA_UPDATE_CHECK").ok().as_deref() != Some("0")
+        && let Some(info) = genesis::update_check::check("kaya-vibes", env!("CARGO_PKG_VERSION"))
+    {
+        eprintln!("{}", genesis::update_check::notice(&info));
+    }
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(err) => match err.kind() {
