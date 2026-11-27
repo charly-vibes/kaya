@@ -16,8 +16,9 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Command as ProcessCommand, ExitCode};
 
-use clap::error::ErrorKind as ClapErrorKind;
-use clap::{Parser, Subcommand};
+use clap::error::{ContextKind, ContextValue, ErrorKind as ClapErrorKind};
+use clap::{CommandFactory, Parser, Subcommand};
+use genesis::suggestions::{CommandRegistry, SuggestionEngine};
 use kaya::ledger::{Ledger, LedgerError, sha256_hex};
 
 use kaya::adapters::AdapterError;
@@ -370,7 +371,7 @@ fn main() -> ExitCode {
                     err.to_string(),
                 ));
             }
-            _ => return emit(Envelope::error("error", "usage", err.to_string())),
+            _ => return emit(Envelope::error("error", "usage", usage_message(&err))),
         },
     };
     let outcome = match cli.command {
@@ -502,6 +503,36 @@ fn main() -> ExitCode {
 /// A parse failure never yields the [`Command`] enum, so the raw argument is
 /// the only way to keep a subcommand's usage failures in its own label
 /// namespace.
+/// The generic usage error's message: clap's raw text, with clap's
+/// close-match tip replaced by the genesis suite-standard sentence when the
+/// engine recognizes the typo (`kaya statu` → "Did you mean 'status'?").
+///
+/// Command-scoped usage surfaces (check, acknowledge, impact) keep clap's
+/// raw text — their exit contracts and label namespaces are pinned
+/// elsewhere and are not touched by suggestions.
+fn usage_message(err: &clap::error::Error) -> String {
+    let raw = err.to_string();
+    let Some(ContextValue::String(word)) = err.get(ContextKind::InvalidSubcommand) else {
+        return raw;
+    };
+    let mut registry = CommandRegistry::new();
+    registry.register(
+        "kaya",
+        Cli::command()
+            .get_subcommands()
+            .map(|command| command.get_name().to_string())
+            .collect(),
+    );
+    let engine = SuggestionEngine::new();
+    match engine.suggest_typo(word, &registry) {
+        Some(suggestion) => format!(
+            "error: unrecognized subcommand '{word}'\n\n{}\n\nUsage: kaya <COMMAND>\n\nFor more information, try '--help'.\n",
+            suggestion.message()
+        ),
+        None => raw,
+    }
+}
+
 fn invoked(name: &str) -> bool {
     std::env::args_os().nth(1).is_some_and(|arg| arg == name)
 }

@@ -1,0 +1,12 @@
+run_id: tdd-ro5u-2026-11-27-add-usage-suggestions-did-you-mean-hints-on-generic-usage-errors
+pipeline: tdd-ro5u
+topic: 'add-usage-suggestions: did-you-mean hints on generic usage errors'
+created_at: '2026-11-27T20:57:00.803238306+00:00'
+current_step: 9
+approvals:
+  ship-close: '2026-11-27T21:03:45.538018348+00:00'
+epic: null
+child_issues: []
+child_runs: []
+handoff_artifact: null
+bypasses: []

@@ -288,6 +288,51 @@ fn unknown_subcommand_is_a_labeled_usage_error() {
 }
 
 #[test]
+fn close_typo_gets_the_suite_standard_suggestion() {
+    let dir = tempfile::tempdir().unwrap();
+
+    let output = kaya(&dir).arg("statu").output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+
+    let envelope = parse_envelope(&output);
+    assert_eq!(envelope["ok"], json!(false));
+    assert_eq!(envelope["envelope_kind"], json!("error"));
+    assert_eq!(envelope["error"]["label"], json!("usage"));
+
+    let message = envelope["error"]["message"]
+        .as_str()
+        .expect("error envelopes carry a message");
+    assert!(
+        message.contains("Unknown command 'statu'. Did you mean 'status'?"),
+        "close typo carries the genesis suite-standard sentence: {message}"
+    );
+    assert!(
+        !message.contains("tip: a similar subcommand exists"),
+        "clap's private tip line is replaced, not duplicated: {message}"
+    );
+}
+
+#[test]
+fn distant_unknown_word_keeps_the_bare_clap_text() {
+    let dir = tempfile::tempdir().unwrap();
+
+    let output = kaya(&dir).arg("xylophone").output().unwrap();
+
+    let envelope = parse_envelope(&output);
+    let message = envelope["error"]["message"]
+        .as_str()
+        .expect("error envelopes carry a message");
+    assert!(
+        !message.contains("Did you mean"),
+        "a distant unknown word gains no invented hint: {message}"
+    );
+    assert!(
+        !message.contains("tip: a similar subcommand exists"),
+        "clap found no close match either, so no tip appears: {message}"
+    );
+}
+
+#[test]
 fn version_json_prints_version_envelope() {
     let dir = tempfile::tempdir().unwrap();
 
