@@ -282,14 +282,12 @@ pub(crate) fn commit_dated(workspace: &Path, message: &str, author: &str, commit
     );
 }
 
-pub(crate) fn parse_envelope(output: &Output) -> Value {
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
-        panic!(
-            "expected one JSON envelope on stdout ({err}); stderr: {}",
-            stderr(output)
-        )
-    })
-}
+// The helpers below live in the fleet-shared `tests/common` module, included
+// here by path because this directory is its own test binary.
+#[path = "../common/mod.rs"]
+mod shared;
+
+pub(crate) use shared::{parse_envelope, sha256_hex};
 
 pub(crate) fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()

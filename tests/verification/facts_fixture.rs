@@ -8,9 +8,8 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::common::{
-    AUTHORED_BEGIN, AUTHORED_END, AUTHORED_PROSE, Fixture, INDEX, LEDGER, git, run_ok,
+    AUTHORED_BEGIN, AUTHORED_END, AUTHORED_PROSE, Fixture, INDEX, LEDGER, git, run_ok, sha256_hex,
 };
-use crate::snapshot::sha256_hex;
 use crate::tampering::worktree_bytes;
 
 pub(crate) const WAI_NOTE: &str = ".wai/projects/kaya/research/2026-11-18-note.md";

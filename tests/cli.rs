@@ -1,48 +1,14 @@
 //! Integration tests for the MVP-1 CLI skeleton: the init/status envelopes.
 
-use assert_cmd::Command;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::fs;
-use tempfile::TempDir;
+
+mod common;
+
+use common::{assert_success_envelope, kaya, parse_envelope, sha256_hex};
 
 const LEDGER: &str = ".kaya/ledger.jsonl";
 const EMPTY_SHA256: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-
-fn kaya(dir: &TempDir) -> Command {
-    let mut command = Command::cargo_bin("kaya").expect("kaya binary is built");
-    command.current_dir(dir.path());
-    command
-}
-
-fn parse_envelope(output: &std::process::Output) -> Value {
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
-        panic!(
-            "expected one JSON envelope on stdout ({err}); stderr: {}",
-            String::from_utf8_lossy(&output.stderr)
-        )
-    })
-}
-
-fn assert_success_envelope(envelope: &Value) {
-    assert_eq!(envelope["ok"], json!(true));
-    assert_eq!(envelope["envelope_version"], json!("0.1"));
-    assert_eq!(envelope["cli_version"], json!(env!("CARGO_PKG_VERSION")));
-    assert_eq!(envelope["warnings"], json!([]));
-    assert_eq!(envelope["hints"], json!([]));
-    assert_eq!(envelope["meta"], json!({}));
-    assert!(
-        !envelope
-            .as_object()
-            .expect("envelope is a JSON object")
-            .contains_key("error"),
-        "success envelopes omit the error field"
-    );
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
-}
 
 #[test]
 fn init_creates_empty_ledger() {

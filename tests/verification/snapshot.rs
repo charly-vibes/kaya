@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use sha2::{Digest, Sha256};
+use crate::common::sha256_hex;
 
 /// Every directory path and every regular file's digest under `root`.
 pub(crate) struct TreeSnapshot {
@@ -58,10 +58,6 @@ fn record_file(path: &Path, relative: PathBuf, snapshot: &mut TreeSnapshot) {
     }
     let bytes = fs::read(path).unwrap_or_else(|err| panic!("read {}: {err}", path.display()));
     snapshot.files.insert(relative, sha256_hex(&bytes));
-}
-
-pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
 }
 
 pub(crate) fn assert_tree_unchanged(before: &TreeSnapshot, after: &TreeSnapshot) {

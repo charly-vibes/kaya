@@ -226,14 +226,9 @@ fn git(workspace: &Path, args: &[&str]) {
     );
 }
 
-fn parse_envelope(output: &Output) -> Value {
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
-        panic!(
-            "expected one JSON envelope on stdout ({err}); stderr: {}",
-            stderr(output)
-        )
-    })
-}
+mod common;
+
+use common::parse_envelope;
 
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()

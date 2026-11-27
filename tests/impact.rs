@@ -20,6 +20,10 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use kaya::impact::{ChangeSet, Policy, Reason, map_impacts};
+
+mod common;
+
+use common::parse_envelope;
 use kaya::projection::ir::{DocumentIr, Record, RecordKind};
 
 const LEDGER: &str = ".kaya/ledger.jsonl";
@@ -147,8 +151,7 @@ fn seed_authored_index(root: &Path, cited: &str, doctest: &str) {
 }
 
 fn kaya(root: &Path, args: &[&str]) -> AssertCommand {
-    let mut command = AssertCommand::cargo_bin("kaya").expect("kaya binary is built");
-    command.current_dir(root);
+    let mut command = common::kaya_dir(root);
     command.args(args);
     command
 }
@@ -186,15 +189,6 @@ fn gate_failing(root: &Path, args: &[&str]) -> Value {
         stderr(&output)
     );
     parse_envelope(&output)
-}
-
-fn parse_envelope(output: &Output) -> Value {
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
-        panic!(
-            "expected one JSON envelope on stdout ({err}); stderr: {}",
-            stderr(output)
-        )
-    })
 }
 
 fn stderr(output: &Output) -> String {

@@ -34,7 +34,6 @@ use std::process::Command as StdCommand;
 use assert_cmd::Command;
 use hegel::TestCase;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 use kaya::event::parse_line;
@@ -250,9 +249,10 @@ fn seed_bytes() -> Vec<u8> {
     bytes
 }
 
+mod common;
+
 fn kaya(dir: &TempDir) -> Command {
-    let mut command = Command::cargo_bin("kaya").expect("kaya binary is built");
-    command.current_dir(dir.path());
+    let mut command = common::kaya(dir);
     command
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_SYSTEM", "/dev/null");
@@ -466,9 +466,7 @@ fn listing(root: &Path) -> BTreeSet<PathBuf> {
     out
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
-}
+use common::sha256_hex;
 
 // ---- kaya-g11: status event counting --------------------------------------
 

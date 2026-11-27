@@ -8,7 +8,6 @@ use serde_json::json;
 
 use crate::common::*;
 use crate::facts_fixture::*;
-use crate::snapshot::sha256_hex;
 use crate::tampering::worktree_bytes;
 
 /// A record holding three capture sources: a wai artifact, the one recent

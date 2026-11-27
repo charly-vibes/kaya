@@ -10,8 +10,11 @@
 //! Rationale: the envelope names the outcome (`appended`, `duplicate`,
 //! `corrected`) and the event id; the ledger bytes stay the source of truth.
 
-use assert_cmd::Command;
 use kaya::envelope::CLI_VERSION;
+
+mod common;
+
+use common::{kaya, parse_envelope};
 use kaya::event::parse_line;
 use kaya::ledger::resolve_effective;
 use serde_json::{Value, json};
@@ -23,12 +26,6 @@ const LEDGER: &str = ".kaya/ledger.jsonl";
 
 /// An unlisted 40-character base64 run: secret by the default rule.
 const HIGH_ENTROPY_RUN: &str = "Qx7Yw2Vt9Us4Rp3Nm6Kj1Hf8Dd5Gg0Zz3Bb4CcAa";
-
-fn kaya(dir: &TempDir) -> Command {
-    let mut command = Command::cargo_bin("kaya").expect("kaya binary is built");
-    command.current_dir(dir.path());
-    command
-}
 
 fn run(dir: &TempDir, args: &[&str]) -> std::process::Output {
     kaya(dir).args(args).output().expect("kaya runs")
@@ -48,15 +45,6 @@ fn capture(dir: &TempDir, args: &[&str]) -> Value {
 /// Run a capture subcommand expecting a labeled refusal envelope.
 fn refusal(dir: &TempDir, args: &[&str]) -> Value {
     assert_failure(&run(dir, args))
-}
-
-fn parse_envelope(output: &std::process::Output) -> Value {
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
-        panic!(
-            "expected one JSON envelope on stdout ({err}); stderr: {}",
-            String::from_utf8_lossy(&output.stderr)
-        )
-    })
 }
 
 #[track_caller]

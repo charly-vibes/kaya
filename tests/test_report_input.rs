@@ -12,7 +12,6 @@
 //! trip through the adapter is checked through the ledger, and a malformed
 //! report is checked to produce no output at all.
 
-use assert_cmd::Command;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -69,22 +68,9 @@ fn convert(report: &Path, out: &Path) -> std::process::Output {
         .expect("python3 must be available to run the converter")
 }
 
-/// The `kaya` binary, run in `dir`.
-fn kaya(dir: &TempDir) -> Command {
-    let mut command = Command::cargo_bin("kaya").expect("kaya binary is built");
-    command.current_dir(dir.path());
-    command
-}
+mod common;
 
-/// Parse an envelope the `kaya` binary printed.
-fn parse_envelope(output: &std::process::Output) -> Value {
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
-        panic!(
-            "expected one JSON envelope on stdout ({err}); stderr: {}",
-            String::from_utf8_lossy(&output.stderr)
-        )
-    })
-}
+use common::{kaya, parse_envelope};
 
 /// Write `body` to `path` under `dir` and return the path.
 fn write(dir: &TempDir, path: &str, body: &str) -> PathBuf {

@@ -4,8 +4,11 @@
 //! Every case drives the real binary in a tempfile project, writes its own
 //! fixture tree, and reads the one JSON envelope each invocation prints.
 
-use assert_cmd::Command;
 use serde_json::{Value, json};
+
+mod common;
+
+use common::{kaya, parse_envelope};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
@@ -19,12 +22,6 @@ use kaya::publication::admission;
 
 const LEDGER: &str = ".kaya/ledger.jsonl";
 const INDEX: &str = "docs/research/index.md";
-
-fn kaya(dir: &TempDir) -> Command {
-    let mut command = Command::cargo_bin("kaya").expect("kaya binary is built");
-    command.current_dir(dir.path());
-    command
-}
 
 fn run(dir: &TempDir, args: &[&str]) -> std::process::Output {
     kaya(dir).args(args).output().expect("kaya runs")
@@ -49,15 +46,6 @@ fn challenge(
     args.push("--actor");
     args.push(actor);
     run(dir, &args)
-}
-
-fn parse_envelope(output: &std::process::Output) -> Value {
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
-        panic!(
-            "expected one JSON envelope on stdout ({err}); stderr: {}",
-            String::from_utf8_lossy(&output.stderr)
-        )
-    })
 }
 
 #[track_caller]

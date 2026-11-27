@@ -2,15 +2,12 @@
 //! command that names every publication omission and the path that un-omits
 //! it. Nothing here writes to the tree beyond `kaya init` on a fresh ledger.
 
-use assert_cmd::Command;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-fn kaya(dir: &TempDir) -> Command {
-    let mut command = Command::cargo_bin("kaya").expect("kaya binary is built");
-    command.current_dir(dir.path());
-    command
-}
+mod common;
+
+use common::kaya;
 
 fn init(dir: &TempDir) {
     let output = kaya(dir).arg("init").output().unwrap();
