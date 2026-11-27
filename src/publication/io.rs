@@ -2,14 +2,16 @@
 //!
 //! Purpose: give every read, write, and rename one error shape.
 //! Responsibilities: read text and bytes treating absence as absence, write
-//! beside the target and rename into place, and render projection and io
-//! failures as labeled publication refusals naming the file.
+//! beside the target through the fleet-hardened `genesis::fs` staging +
+//! rename, and render projection and io failures as labeled publication
+//! refusals naming the file.
 //! Rationale: the build writes only through one atomic path, so a reader of
-//! the tree sees previous bytes or complete new ones — never a truncated page.
+//! the tree sees previous bytes or complete new ones — never a truncated
+//! page, and no concurrent build clobbers another's staging file.
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::projection::ProjectionError;
 
@@ -39,20 +41,12 @@ pub(super) fn read_bytes(path: &Path) -> Result<Option<Vec<u8>>, PublicationErro
 /// The rename is the only visible step: a reader of the tree sees the previous
 /// bytes or the complete new ones, never a truncated file.
 pub(super) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), PublicationError> {
-    let mut temporary = path.as_os_str().to_owned();
-    temporary.push(".tmp");
-    let temporary = PathBuf::from(temporary);
-    fs::write(&temporary, bytes)
-        .map_err(|error| PublicationError::io("write", &temporary, error))?;
-    fs::rename(&temporary, path).map_err(|error| {
-        PublicationError::new(
+    genesis::fs::atomic_write(path, bytes).map_err(|error| match error {
+        genesis::fs::FsError::Io(io) => PublicationError::io("write", path, io),
+        other => PublicationError::new(
             LABEL_IO,
-            format!(
-                "failed to rename \"{}\" to \"{}\": {error}",
-                temporary.display(),
-                path.display()
-            ),
-        )
+            format!("failed to write \"{}\": {other}", path.display()),
+        ),
     })
 }
 
@@ -67,4 +61,34 @@ pub(super) fn compose_error(path: &Path, error: ProjectionError) -> PublicationE
             error.message
         ),
     )
+}
+
+#[cfg(test)]
+mod write_atomic_tests {
+    use super::*;
+
+    /// The staging path is not the fixed `<target>.tmp` sibling: a sentinel
+    /// file a concurrent build (or any writer) left there survives the
+    /// write, because staging happens at a uniquely named sibling instead.
+    #[test]
+    fn staging_never_uses_the_fixed_tmp_sibling() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("index.md");
+        fs::write(&target, b"old").unwrap();
+        let fixed_tmp = dir.path().join("index.md.tmp");
+        fs::write(&fixed_tmp, b"sentinel").unwrap();
+
+        write_atomic(&target, b"new").unwrap();
+
+        assert_eq!(
+            fs::read_to_string(&target).unwrap(),
+            "new",
+            "the write itself still lands atomically"
+        );
+        assert_eq!(
+            fs::read_to_string(&fixed_tmp).unwrap(),
+            "sentinel",
+            "a writer occupying the fixed .tmp sibling must not be clobbered"
+        );
+    }
 }

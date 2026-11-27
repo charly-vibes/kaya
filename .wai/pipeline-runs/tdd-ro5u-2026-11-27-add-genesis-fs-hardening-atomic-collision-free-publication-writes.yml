@@ -1,0 +1,12 @@
+run_id: tdd-ro5u-2026-11-27-add-genesis-fs-hardening-atomic-collision-free-publication-writes
+pipeline: tdd-ro5u
+topic: 'add-genesis-fs-hardening: atomic collision-free publication writes'
+created_at: '2026-11-27T21:04:50.324872862+00:00'
+current_step: 9
+approvals:
+  ship-close: '2026-11-27T21:11:55.159702696+00:00'
+epic: null
+child_issues: []
+child_runs: []
+handoff_artifact: null
+bypasses: []
