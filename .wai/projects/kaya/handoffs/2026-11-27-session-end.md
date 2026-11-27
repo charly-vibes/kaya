@@ -35,10 +35,10 @@ phase: design
 ### git_status
 
 ```
- M .beads/issues.jsonl
- M .wai/pipeline-runs/tdd-ro5u-2026-11-27-kaya-bov-adopt-genesis-feedback-subcommand.yml
+ M .wai/pipeline-runs/tdd-ro5u-2026-11-27-add-doctor-dashboard-bridge-doctor-dashboard-projection.yml
  M docs/src/specs/kaya-impact.md
  M docs/src/specs/kaya-projection.md
+?? .wai/projects/kaya/research/2026-11-27-ship-add-doctor-dashboard-bridge-commits-28a383c.md
 ```
 
 ### open_issues
