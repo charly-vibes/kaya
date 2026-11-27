@@ -7,6 +7,7 @@
 
 pub mod adapters;
 pub mod doctest;
+pub mod doctor;
 pub mod envelope;
 pub mod event;
 pub mod impact;

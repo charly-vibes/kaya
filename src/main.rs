@@ -37,8 +37,9 @@ use kaya::verification;
 /// Project-local directory holding kaya state.
 pub(crate) const KAYA_DIR: &str = ".kaya";
 
-/// The append-only research ledger, relative to the working directory.
-pub(crate) const LEDGER_PATH: &str = ".kaya/ledger.jsonl";
+// The append-only research ledger lives with the ledger library: one home
+// for the default path the status streaming pass and the doctor share.
+pub(crate) use kaya::ledger::LEDGER_PATH;
 
 /// A failure class label plus a human-readable explanation.
 pub(crate) type Failure = (String, String);
@@ -275,6 +276,13 @@ enum Command {
         /// Optional product, collection, or document kind name
         name: Option<String>,
     },
+    /// Report fleet-standard health checks without mutating anything
+    Doctor {
+        /// Allow auto-fixes; kaya's domain checks have none, so this only
+        /// honors the standard doctor surface
+        #[arg(long)]
+        fix: bool,
+    },
     /// Report feedback about kaya to the repository issue tracker
     Feedback {
         /// Kind of issue (bug|feature|question|chore|aix-gap)
@@ -386,6 +394,12 @@ fn main() -> ExitCode {
         Command::Init => commands::status::cmd_init(),
         Command::Status => commands::status::cmd_status(),
         Command::Explain { name } => explain::run(name.as_deref()),
+        Command::Doctor { fix } => {
+            return match commands::doctor::cmd_doctor(fix) {
+                Ok((envelope, code)) => emit_code(envelope, code),
+                Err((label, message)) => emit(Envelope::error("error", &label, message)),
+            };
+        }
         Command::Import { source } => commands::import::cmd_import(source),
         Command::Feedback {
             kind,

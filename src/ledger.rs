@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
-use crate::event::{self, Event};
+use crate::event::{self, Event, SCHEMA_V0};
 
 const LABEL_MISSING: &str = "kaya.ledger.missing";
 const LABEL_IO: &str = "kaya.ledger.io";
@@ -698,5 +698,173 @@ impl Loaded {
             bytes: Vec::new(),
             recovery: Recovery::default(),
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Ledger shape: one streaming pass, the check-shaped seam
+// ---------------------------------------------------------------------------
+
+/// The path the default ledger is stored at.
+pub const LEDGER_PATH: &str = ".kaya/ledger.jsonl";
+
+/// The shape one streaming pass over the ledger reports.
+///
+/// [`kaya status`](crate) and the doctor's `ledger-integrity` check share this
+/// pass: event count, size, digest, and replay integrity come from one read
+/// of the bytes, never two.
+#[derive(Debug)]
+pub struct LedgerShape {
+    /// Recognized `kaya.event/v0` records.
+    pub events: u64,
+    /// Empty lines under the trailing-newline split convention.
+    pub blank_lines: u64,
+    /// Total ledger bytes.
+    pub bytes: u64,
+    /// The shared one-shot sha256 digest over the same bytes build and
+    /// check use.
+    pub digest: String,
+    /// `"ok"` or `"recovered-truncated-tail"`.
+    pub replay_integrity: &'static str,
+}
+
+/// Why one streaming pass over the ledger cannot report a shape.
+#[derive(Debug)]
+pub enum ShapeError {
+    /// No ledger file exists yet: `kaya init` creates it.
+    MissingLedger(PathBuf),
+    /// Reading the ledger failed.
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+}
+
+impl fmt::Display for ShapeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ShapeError::MissingLedger(path) => {
+                write!(
+                    f,
+                    "missing ledger {}: run `kaya init` to create it",
+                    path.display()
+                )
+            }
+            ShapeError::Io { path, source } => {
+                write!(f, "failed to read {}: {source}", path.display())
+            }
+        }
+    }
+}
+
+impl std::error::Error for ShapeError {}
+
+/// One streaming pass over the default ledger: the check-shaped seam behind
+/// `kaya status` and the doctor's `ledger-integrity` check.
+pub fn shape() -> Result<LedgerShape, ShapeError> {
+    shape_at(Path::new(LEDGER_PATH))
+}
+
+/// One streaming pass over the ledger at `path`.
+pub fn shape_at(path: &Path) -> Result<LedgerShape, ShapeError> {
+    let mut file = File::open(path).map_err(|err| match err.kind() {
+        ErrorKind::NotFound => ShapeError::MissingLedger(path.to_path_buf()),
+        _ => ShapeError::Io {
+            path: path.to_path_buf(),
+            source: err,
+        },
+    })?;
+
+    // One streaming pass: size, and tail byte together; the digest is the
+    // shared one-shot sha256 over the same bytes build and check use.
+    const BUFFER_BYTES: usize = 64 * 1024;
+    let mut buffer = [0u8; BUFFER_BYTES];
+    let mut bytes: u64 = 0;
+    let mut last_byte: Option<u8> = None;
+    let mut content = Vec::new();
+    use std::io::Read as _;
+    loop {
+        let read = file.read(&mut buffer).map_err(|source| ShapeError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        if read == 0 {
+            break;
+        }
+        let chunk = &buffer[..read];
+        content.extend_from_slice(chunk);
+        bytes += read as u64;
+        last_byte = Some(chunk[read - 1]);
+    }
+    let digest = sha256_hex(&content);
+    let (events, blank_lines) = line_counts(&content);
+    let replay_integrity = match last_byte {
+        None | Some(b'\n') => "ok",
+        Some(_) => "recovered-truncated-tail",
+    };
+    Ok(LedgerShape {
+        events,
+        blank_lines,
+        bytes,
+        digest,
+        replay_integrity,
+    })
+}
+
+/// Count recognized events and empty lines under the trailing-newline split
+/// convention: an empty file has no lines, and a newline-terminated file's
+/// final split element is not a line. Lines that are neither count as
+/// neither; status stays a cheap, non-failing, lenient read and replay
+/// commands report the exact faults.
+fn line_counts(bytes: &[u8]) -> (u64, u64) {
+    let mut events: u64 = 0;
+    let mut blank_lines: u64 = 0;
+    if bytes.is_empty() {
+        return (0, 0);
+    }
+    // Drop the split artifact left by a trailing newline; an unterminated
+    // tail keeps its final (possibly complete) line.
+    let body = bytes.strip_suffix(b"\n").unwrap_or(bytes);
+    for line in body.split(|byte| *byte == b'\n') {
+        if line.is_empty() {
+            blank_lines += 1;
+        } else if is_event_record(line) {
+            events += 1;
+        }
+    }
+    (events, blank_lines)
+}
+
+/// Recognize a ledger line structurally as a `kaya.event/v0` record.
+///
+/// Status counts by recognition, not replay-grade validation: a line counts
+/// when it is a JSON object naming the supported schema, so a minimal but
+/// well-formed record counts while a truncated tail, a corrupt line, or a
+/// foreign-schema object does not. The full record grammar stays with the
+/// replay commands, which can point at the offending line.
+fn is_event_record(line: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(line) else {
+        return false;
+    };
+    let Ok(record) = serde_json::from_str::<serde_json::Value>(text.trim()) else {
+        return false;
+    };
+    let Some(map) = record.as_object() else {
+        return false;
+    };
+    map.get("schema").and_then(serde_json::Value::as_str) == Some(SCHEMA_V0)
+}
+
+#[cfg(test)]
+mod shape_tests {
+    use super::*;
+
+    #[test]
+    fn missing_ledger_reports_kaya_init() {
+        let err = ShapeError::MissingLedger(PathBuf::from(LEDGER_PATH)).to_string();
+        assert!(
+            err.contains(LEDGER_PATH) && err.contains("kaya init"),
+            "{err}"
+        );
     }
 }
