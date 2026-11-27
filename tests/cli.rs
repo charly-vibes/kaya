@@ -309,7 +309,10 @@ fn version_json_prints_version_envelope() {
     assert_eq!(envelope["ok"], json!(true));
     assert_eq!(envelope["envelope_kind"], json!("version"));
     assert_eq!(envelope["data"]["name"], json!("kaya"));
-    assert_eq!(envelope["data"]["version"], json!(env!("CARGO_PKG_VERSION")));
+    assert_eq!(
+        envelope["data"]["version"],
+        json!(env!("CARGO_PKG_VERSION"))
+    );
 }
 
 #[test]
