@@ -1,0 +1,12 @@
+run_id: tdd-ro5u-2026-11-27-unify-impact-git-plumbing-impact-change-sets-via-genesis-git
+pipeline: tdd-ro5u
+topic: 'unify-impact-git-plumbing: impact change-sets via genesis::git'
+created_at: '2026-11-27T21:12:21.812285496+00:00'
+current_step: 9
+approvals:
+  ship-close: '2026-11-27T21:15:48.988153867+00:00'
+epic: null
+child_issues: []
+child_runs: []
+handoff_artifact: null
+bypasses: []

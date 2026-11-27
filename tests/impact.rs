@@ -947,3 +947,20 @@ fn structure_read_from_the_ir_not_from_rendered_markdown() {
         "a record without intersecting edges is never named"
     );
 }
+
+#[test]
+fn impact_outside_a_git_repository_keeps_the_labeled_refusal() {
+    let root = tempfile::tempdir().unwrap();
+    // No ledger, no git: the earliest failure wins, but whichever fires, the
+    // label stays in the impact namespace and the exit code is unchanged by
+    // the git plumbing underneath.
+    let output = run(root.path(), &["impact", "--staged"]);
+    let envelope = parse_envelope(&output);
+    assert_eq!(envelope["ok"], json!(false));
+    let label = envelope["error"]["label"].as_str().unwrap();
+    assert!(
+        label.starts_with("kaya.impact."),
+        "git plumbing failures stay in the impact namespace: {label}"
+    );
+    assert_eq!(output.status.code(), Some(1), "a labeled refusal exits 1");
+}

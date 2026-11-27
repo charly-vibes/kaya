@@ -11,7 +11,7 @@
 //! publication family.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command as ProcessCommand;
 
 use kaya::envelope::Envelope;
@@ -229,17 +229,30 @@ fn impact_base_rev(range: &str) -> Result<String, Failure> {
 
 /// The change set's repository paths from git: the staged diff against
 /// HEAD, or the diff between the base rev and HEAD.
+///
+/// The reads go through `genesis::git` — the fleet's shared change-set
+/// queries (and their environment policy) — with `GitError` mapped back
+/// onto the labeled refusal this command has always produced. The git
+/// adapter and `git_ledger_event_ids` keep their own reads: genesis has no
+/// counterpart for the adapter's log format or the ledger's patch.
 fn git_changed_paths(staged: bool, base: &str) -> Result<BTreeSet<String>, Failure> {
-    let text = if staged {
-        git_output(["diff", "--cached", "--name-only", "-z"])?
+    let root = PathBuf::from(".");
+    let paths = if staged {
+        genesis::git::staged_files(&root)
     } else {
-        git_output(["diff", "--name-only", "-z", &format!("{base}..HEAD")])?
-    };
-    Ok(text
-        .split('\0')
-        .filter(|path| !path.is_empty())
-        .map(str::to_owned)
-        .collect())
+        genesis::git::changed_files_between(&root, base, "HEAD")
+    }
+    .map_err(|error| match error {
+        genesis::git::GitError::Git { args, stderr, .. } => failure(
+            "kaya.impact.git_io",
+            format!("git {} failed: {}", args.join(" "), stderr.trim()),
+        ),
+        other => failure(
+            "kaya.impact.git_io",
+            format!("git could not read the change set: {other}"),
+        ),
+    })?;
+    Ok(paths.into_iter().collect())
 }
 
 /// The change set's introduced ledger event ids, read from the patch git
