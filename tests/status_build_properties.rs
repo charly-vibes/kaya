@@ -253,7 +253,13 @@ mod common;
 
 fn kaya(dir: &TempDir) -> Command {
     let mut command = common::kaya(dir);
+    // The suite asserts nothing is written inside the workspace, so the
+    // scratch cache must live outside it — overriding the helper's pin.
     command
+        .env(
+            "XDG_CACHE_HOME",
+            std::env::temp_dir().join("kaya-status-build-test-cache"),
+        )
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_SYSTEM", "/dev/null");
     command

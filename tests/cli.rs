@@ -1,7 +1,9 @@
 //! Integration tests for the MVP-1 CLI skeleton: the init/status envelopes.
 
+use assert_cmd::Command;
 use serde_json::{Value, json};
 use std::fs;
+use std::path::Path;
 
 mod common;
 
@@ -398,4 +400,112 @@ fn feedback_from_last_error_without_record_errors() {
             .is_some_and(|m| m.contains("No recent error recorded")),
         "message names the missing scratch record: {envelope}"
     );
+}
+
+// ---------------------------------------------------------------------------
+// Scratch error recording: the record `kaya feedback --from-last-error` reads
+// ---------------------------------------------------------------------------
+
+/// The scratch cache directory a command sees with `XDG_CACHE_HOME=cache`.
+fn scratch_last_record(cache: &Path, command: &mut Command) -> Value {
+    command.env("XDG_CACHE_HOME", cache);
+    command.output().expect("kaya runs");
+    let path = cache.join("kaya/errors.jsonl");
+    let text = fs::read_to_string(&path).unwrap_or_else(|error| {
+        panic!(
+            "the scratch record is written to {}: {error}",
+            path.display()
+        )
+    });
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines.len(),
+        1,
+        "one error records exactly one scratch line: {text}"
+    );
+    serde_json::from_str(lines[0]).expect("the scratch record is one JSON object")
+}
+
+#[test]
+fn failure_records_last_error_scratch() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+
+    // No ledger: `kaya status` exits 1 with the missing-ledger error class.
+    let record = scratch_last_record(cache.path(), kaya(&dir).args(["status"]));
+    assert_eq!(record["exit"], json!(1));
+    assert_eq!(record["kind"], json!("missing-ledger"));
+    let message = record["message"]
+        .as_str()
+        .expect("the record names its message");
+    assert!(message.contains("kaya init"), "{message}");
+    let argv = record["argv"]
+        .as_array()
+        .expect("the record names its argv");
+    assert!(
+        argv[0].as_str().is_some_and(|arg| arg.ends_with("kaya")),
+        "argv[0] is the kaya binary: {argv:?}"
+    );
+    assert!(argv.iter().any(|arg| arg == "status"), "{argv:?}");
+}
+
+#[test]
+fn feedback_from_last_error_reads_the_scratch_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+
+    scratch_last_record(cache.path(), kaya(&dir).args(["status"]));
+
+    let mut command = kaya(&dir);
+    command.env("XDG_CACHE_HOME", cache.path());
+    let output = command
+        .args(["feedback", "question", "--from-last-error", "--dry-run"])
+        .output()
+        .expect("kaya runs");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success() && stderr.contains("kaya init"),
+        "the dry run body carries the recorded message: {stderr}"
+    );
+}
+
+#[test]
+fn success_records_no_scratch() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+
+    let mut command = kaya(&dir);
+    command.env("XDG_CACHE_HOME", cache.path());
+    let init = command.args(["init"]).output().expect("kaya runs");
+    assert!(init.status.success());
+    let mut command = kaya(&dir);
+    command.env("XDG_CACHE_HOME", cache.path());
+    let status = command.args(["status"]).output().expect("kaya runs");
+    assert!(status.status.success());
+
+    assert!(
+        !cache.path().join("kaya/errors.jsonl").exists(),
+        "an ok envelope writes no scratch record"
+    );
+}
+
+#[test]
+fn check_usage_exit_2_records_scratch() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+
+    let mut command = kaya(&dir);
+    command.env("XDG_CACHE_HOME", cache.path());
+    let output = command
+        .args(["check", "--bogus-flag"])
+        .output()
+        .expect("kaya runs");
+    assert_eq!(output.status.code(), Some(2));
+
+    let record: Value = serde_json::from_str(
+        &fs::read_to_string(cache.path().join("kaya/errors.jsonl")).expect("the scratch record"),
+    )
+    .unwrap();
+    assert_eq!(record["exit"], json!(2));
+    assert_eq!(record["kind"], json!("kaya.verification.usage"));
 }

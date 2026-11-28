@@ -15,9 +15,13 @@ use std::process::Output;
 use tempfile::TempDir;
 
 /// Run the `kaya` binary with `root` as its working directory.
+///
+/// The scratch cache is pinned to `root` so failing invocations never
+/// record into the developer's real cache.
 pub fn kaya_dir(root: &Path) -> Command {
     let mut command = Command::cargo_bin("kaya").expect("kaya binary is built");
     command.current_dir(root);
+    command.env("XDG_CACHE_HOME", root);
     command
 }
 

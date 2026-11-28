@@ -1,0 +1,5 @@
+---
+tags: [pipeline-run:tdd-ro5u-2026-11-28-kaya-c1r-scratch-error-recording-for-feedback-from-last-error, pipeline-step:plan]
+---
+
+PLAN kaya-c1r red tests: new tests in tests/cli.rs (envelope/error contract suite) — helper scratch_cache(dir) sets XDG_CACHE_HOME=dir on a Command. Test A 'failure_records_last_error_scratch': kaya status without ledger (exit 1, error envelope) -> read dir/kaya/errors.jsonl, one line, argv[0]=kaya argv contains 'status', exit==1, kind=='missing-ledger', message contains 'kaya init'. Test B 'feedback_from_last_error_reads_scratch': after Test A's run, 'kaya feedback question --from-last-error --dry-run' exit 0, body/dry-run output contains the recorded message text. Test C 'success_records_no_scratch': kaya init then kaya status (ok envelope, exit 0) -> errors.jsonl absent. Test D 'check_usage_exit_2_records_scratch': 'kaya check --bogus-flag' exit 2 -> record kind=='kaya.verification.usage' exit==2. Red now: none of the tests can pass (no recording wired).

@@ -562,14 +562,18 @@ fn invoked(name: &str) -> bool {
 /// Print exactly one envelope and map it onto the process exit code.
 fn emit(envelope: Envelope) -> ExitCode {
     let ok = envelope.is_ok();
-    match envelope.print() {
+    let code = match envelope.print() {
         Ok(()) if ok => ExitCode::SUCCESS,
         Ok(()) => ExitCode::FAILURE,
         Err(message) => {
             eprintln!("kaya: {message}");
             ExitCode::FAILURE
         }
+    };
+    if !ok {
+        record_error_scratch(&envelope, 1);
     }
+    code
 }
 
 /// Print exactly one envelope and exit with the verdict it carries.
@@ -579,13 +583,41 @@ fn emit(envelope: Envelope) -> ExitCode {
 /// failures print an error envelope and exit 2, an executed check exits with
 /// the drift verdict.
 pub(crate) fn emit_code(envelope: Envelope, code: u8) -> ExitCode {
-    match envelope.print() {
-        Ok(()) => ExitCode::from(code),
+    let envelope = match envelope.print() {
+        Ok(()) => envelope,
         Err(message) => {
             eprintln!("kaya: {message}");
-            ExitCode::from(2)
+            return ExitCode::from(2);
         }
+    };
+    if !envelope.is_ok() {
+        record_error_scratch(&envelope, code);
     }
+    ExitCode::from(code)
+}
+
+/// Best-effort record of the last error so
+/// `kaya feedback <kind> --from-last-error` has something to read.
+///
+/// The dont-style genesis scratch contract: one JSONL line under the
+/// tool's cache dir, never shadowing the real error, exit code untouched.
+fn record_error_scratch(envelope: &Envelope, exit: u8) {
+    use genesis::feedback::scratch::{ErrorRecord, now_iso, write_scratch_best_effort};
+    let Some(err) = &envelope.error else {
+        return;
+    };
+    let mut record = ErrorRecord::new(
+        now_iso(),
+        // Lossy: `std::env::args()` panics on non-UTF-8 arguments, and this
+        // runs inside the error path — it must never crash.
+        std::env::args_os()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect(),
+        exit as i32,
+        &err.label,
+    );
+    record.message = Some(err.message.clone());
+    write_scratch_best_effort("kaya", &record);
 }
 
 pub(crate) fn failure(label: impl Into<String>, message: impl Into<String>) -> Failure {
