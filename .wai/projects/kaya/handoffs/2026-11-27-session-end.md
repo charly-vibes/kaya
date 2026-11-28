@@ -35,21 +35,14 @@ phase: design
 ### git_status
 
 ```
- M .wai/pipeline-runs/tdd-ro5u-2026-11-27-add-doctor-dashboard-bridge-doctor-dashboard-projection.yml
+ M .wai/pipeline-runs/tdd-ro5u-2026-11-28-kaya-c1r-scratch-error-recording-for-feedback-from-last-error.yml
  M docs/src/specs/kaya-impact.md
  M docs/src/specs/kaya-projection.md
-?? .wai/projects/kaya/research/2026-11-27-ship-add-doctor-dashboard-bridge-commits-28a383c.md
 ```
 
 ### open_issues
 
 ```
-○ kaya-c1r P3 feedback: record scratch errors so kaya feedback --from-last-error works
-
---------------------------------------------------------------------------------
-Total: 1 issues (1 open, 0 in progress)
-
-Status: ○ open  ◐ in_progress  ● blocked  ✓ closed  ❄ deferred
-Priority: P0–P4 (label only; not a status icon)
+No issues found.
 ```
 
