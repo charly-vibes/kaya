@@ -67,11 +67,13 @@ Reader question: how is it structured and why
 - kaya/Artifact/21c5fdd — 21c5fddb1f559a58367ec81f7e1540aca7696207
 - kaya/Artifact/22d3276 — 22d32762b62cf8135c49e45e92fe101b8fa345b7
 - kaya/Artifact/22e4505 — 22e45050a24626e5f41b9470773e06c73b52aa78
+- kaya/Artifact/2403d94 — 2403d94f8ca490ece2af1568b151c2ee10cb3cf3
 - kaya/Artifact/24b4ffc — 24b4ffcd508648a429e0b8c8a8148553d06adeb1
 - kaya/Artifact/24cf39c — 24cf39ceee35287c72170fd169f7112fc135e958
 - kaya/Artifact/24d5424 — 24d5424020a92983e189e7372328b641d5d2c676
 - kaya/Artifact/25a198b — 25a198b3442282150bbec70ebadf63331501cb7c
 - kaya/Artifact/26dfb0d — 26dfb0d769a4b9c0db3a35d795e629af5827f71b
+- kaya/Artifact/2b50a0f — 2b50a0f471451dba52b8dd13d3f427ee6ade7ab8
 - kaya/Artifact/2cb05bb — 2cb05bbcc75b0f6517e0c9906fe023016f86ae74
 - kaya/Artifact/3095266 — 3095266e9b91e0e22c3355a80f9b076637573468
 - kaya/Artifact/32a3d2d — 32a3d2d9dd54159488e4b2aa150fe2e531e1f274
@@ -79,8 +81,11 @@ Reader question: how is it structured and why
 - kaya/Artifact/33e0fde — 33e0fde1b6b6bbba4e2075e1bb5ed2877abd8043
 - kaya/Artifact/360a769 — 360a7693c57c64257499406a57aa2ade2a099d82
 - kaya/Artifact/36ab8f5 — 36ab8f5d48b48f40d03ba59b47e23f413eba1e62
+- kaya/Artifact/373f5f7 — 373f5f716f9397c79c0406fabf10530c68189ab2
+- kaya/Artifact/38c627f — 38c627f142538acdc71bd875ed102f2fd86d850c
 - kaya/Artifact/395c006 — 395c0065adddaeefa3dda5b850d4706166205ac0
 - kaya/Artifact/3af5a30 — 3af5a30dd8488914f5c96b77ab6fea82c11f8cae
+- kaya/Artifact/3d58db5 — 3d58db5d31e93e4dd3de905c9a65c69db24445d9
 - kaya/Artifact/3ec6f5b — 3ec6f5bb2f564d77834c44b8d8bc25e950e10795
 - kaya/Artifact/41b3325 — 41b332590dc126701ad79bf9a09df42dfecc0368
 - kaya/Artifact/41f1199 — 41f1199c51fd11ce7d180650ee865df9679e2097
@@ -90,6 +95,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/44165f4 — 44165f42e4af3c955f6307a00688497f92e29f4a
 - kaya/Artifact/449a102 — 449a102f3760670a2f654dc1923c76c7ef8d9bb0
 - kaya/Artifact/4631c67 — 4631c67c796e57fc35b8758299c7ef68ecc2aeac
+- kaya/Artifact/47cfa26 — 47cfa26ec063bcf0c4f77b24d8c946296b6fe932
 - kaya/Artifact/4a68ae2 — 4a68ae24475e6cacf6cff2efdc6081852c0a702e
 - kaya/Artifact/4e48758 — 4e487581cbeff580de42a6ca9072eef3008653eb
 - kaya/Artifact/510751b — 510751b95220661ef118a3a59d3447e22ae125d3
@@ -101,6 +107,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/5c7e381 — 5c7e381572839a48074d71c0f4a8910bcafaec10
 - kaya/Artifact/5d0c24d — 5d0c24d2a1ccb15547064b3152738bfdd034bdf0
 - kaya/Artifact/5dd91b6 — 5dd91b6946fb60054be8d22a13ba149f05bb88a3
+- kaya/Artifact/5ead877 — 5ead877c0d84035e3e2bde9361ead438d5668c67
 - kaya/Artifact/5eb26f0 — 5eb26f04f2cced2c227147aadc53c92cfad64f6b
 - kaya/Artifact/6377528 — 637752884f1fa33bbcb1e2ce0416ce07b1de8f01
 - kaya/Artifact/645a6b5 — 645a6b525500fb99d35df579a091eb0991f51c00
@@ -113,6 +120,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/687b6d9 — 687b6d962743a6eeb544cb6ffcd0b184bd35a610
 - kaya/Artifact/6955756 — 69557565254871dea6d890d51bbb5860f3fc5ade
 - kaya/Artifact/69f7bef — 69f7bef682bda1247be1c64bb54a33b1a7004d92
+- kaya/Artifact/6a33143 — 6a3314343ba565f46589e5044719af1ed3cdbd1e
 - kaya/Artifact/6ab7285 — 6ab728512593a7a151949800c8f912d9e24fd97a
 - kaya/Artifact/6b41ea5 — 6b41ea5942a76cfe962e5d36acde4a3622450ac1
 - kaya/Artifact/6b7dfd2 — 6b7dfd2976536806ca270cea98db2c391cd0be69
@@ -173,6 +181,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/ae10b8e — ae10b8e9c8dac4123760534d61cb2bce4abb1855
 - kaya/Artifact/af016e5 — af016e5e6d35d05c0c5e146385b66dd650ead622
 - kaya/Artifact/afd222d — afd222d494fec2a7be1cecf9c385f93867e040f0
+- kaya/Artifact/b14ecf4 — b14ecf42c12600ca7902d0f17d678110842269dd
 - kaya/Artifact/b2ec883 — b2ec883693705b9fe6755ccf6d3de214440e1a73
 - kaya/Artifact/b439a38 — b439a38979aada65cb62213380a00304c45b47eb
 - kaya/Artifact/b4748f4 — b4748f4ccc623a1d091e8f271c6de22676944769
@@ -393,10 +402,27 @@ Reader question: how is it structured and why
 - kaya/Artifact/designs-2026-11-25-refactor-kaya-msh-tidy-pass-over-the-green-diff — .wai/projects/kaya/designs/2026-11-25-refactor-kaya-msh-tidy-pass-over-the-green-diff.md
 - kaya/Artifact/designs-2026-11-25-refactor-kaya-w68-no-production-extraction-warran — .wai/projects/kaya/designs/2026-11-25-refactor-kaya-w68-no-production-extraction-warran.md
 - kaya/Artifact/designs-2026-11-25-refactor-kaya-ynj-tidy-pass-over-the-green-diff — .wai/projects/kaya/designs/2026-11-25-refactor-kaya-ynj-tidy-pass-over-the-green-diff.md
+- kaya/Artifact/designs-2026-11-27-green-add-doctor-dashboard-bridge-design-kaya-doc — .wai/projects/kaya/designs/2026-11-27-green-add-doctor-dashboard-bridge-design-kaya-doc.md
+- kaya/Artifact/designs-2026-11-27-green-add-genesis-fs-hardening-write-atomic-body — .wai/projects/kaya/designs/2026-11-27-green-add-genesis-fs-hardening-write-atomic-body.md
+- kaya/Artifact/designs-2026-11-27-green-add-genesis-fs-hardening-write-atomic-body-2 — .wai/projects/kaya/designs/2026-11-27-green-add-genesis-fs-hardening-write-atomic-body-2.md
+- kaya/Artifact/designs-2026-11-27-green-add-update-check-cargo-toml-features-updat — .wai/projects/kaya/designs/2026-11-27-green-add-update-check-cargo-toml-features-updat.md
+- kaya/Artifact/designs-2026-11-27-green-add-usage-suggestions-usage-message-in-sr — .wai/projects/kaya/designs/2026-11-27-green-add-usage-suggestions-usage-message-in-sr.md
+- kaya/Artifact/designs-2026-11-27-green-dedupe-test-helpers-tests-common-mod-rs-cre — .wai/projects/kaya/designs/2026-11-27-green-dedupe-test-helpers-tests-common-mod-rs-cre.md
 - kaya/Artifact/designs-2026-11-27-green-kaya-bov-1-new-src-commands-feedback-rs — .wai/projects/kaya/designs/2026-11-27-green-kaya-bov-1-new-src-commands-feedback-rs.md
 - kaya/Artifact/designs-2026-11-27-green-kaya-haz-1-cargo-toml-adds-genesis-vibes — .wai/projects/kaya/designs/2026-11-27-green-kaya-haz-1-cargo-toml-adds-genesis-vibes.md
+- kaya/Artifact/designs-2026-11-27-green-unify-impact-git-plumbing-git-changed-paths — .wai/projects/kaya/designs/2026-11-27-green-unify-impact-git-plumbing-git-changed-paths.md
+- kaya/Artifact/designs-2026-11-27-refactor-add-doctor-dashboard-bridge-tidy-pass-t — .wai/projects/kaya/designs/2026-11-27-refactor-add-doctor-dashboard-bridge-tidy-pass-t.md
+- kaya/Artifact/designs-2026-11-27-refactor-add-genesis-fs-hardening-none-delegati — .wai/projects/kaya/designs/2026-11-27-refactor-add-genesis-fs-hardening-none-delegati.md
+- kaya/Artifact/designs-2026-11-27-refactor-add-genesis-fs-hardening-none-delegati-2 — .wai/projects/kaya/designs/2026-11-27-refactor-add-genesis-fs-hardening-none-delegati-2.md
+- kaya/Artifact/designs-2026-11-27-refactor-add-genesis-fs-hardening-none-the-dele — .wai/projects/kaya/designs/2026-11-27-refactor-add-genesis-fs-hardening-none-the-dele.md
+- kaya/Artifact/designs-2026-11-27-refactor-add-update-check-none-clippy-s-collaps — .wai/projects/kaya/designs/2026-11-27-refactor-add-update-check-none-clippy-s-collaps.md
+- kaya/Artifact/designs-2026-11-27-refactor-add-usage-suggestions-none-needed-the — .wai/projects/kaya/designs/2026-11-27-refactor-add-usage-suggestions-none-needed-the.md
+- kaya/Artifact/designs-2026-11-27-refactor-dedupe-test-helpers-the-whole-change-is — .wai/projects/kaya/designs/2026-11-27-refactor-dedupe-test-helpers-the-whole-change-is.md
 - kaya/Artifact/designs-2026-11-27-refactor-kaya-bov-no-op-pass-the-module-is-alre — .wai/projects/kaya/designs/2026-11-27-refactor-kaya-bov-no-op-pass-the-module-is-alre.md
 - kaya/Artifact/designs-2026-11-27-refactor-kaya-haz-no-op-pass-examined-wrapper-f — .wai/projects/kaya/designs/2026-11-27-refactor-kaya-haz-no-op-pass-examined-wrapper-f.md
+- kaya/Artifact/designs-2026-11-27-refactor-unify-impact-git-plumbing-none-one-fun — .wai/projects/kaya/designs/2026-11-27-refactor-unify-impact-git-plumbing-none-one-fun.md
+- kaya/Artifact/designs-2026-11-28-green-kaya-c1r-src-main-rs-emit-records-when — .wai/projects/kaya/designs/2026-11-28-green-kaya-c1r-src-main-rs-emit-records-when.md
+- kaya/Artifact/designs-2026-11-28-refactor-kaya-c1r-tidy-pass-dropped-unused-out — .wai/projects/kaya/designs/2026-11-28-refactor-kaya-c1r-tidy-pass-dropped-unused-out.md
 - kaya/Artifact/df81656 — df81656005a9c0e10b392db0af2b8b91a8436dc1
 - kaya/Artifact/dfe6d6c — dfe6d6c5772efb5d7e2c4ba97573ca307f0729c1
 - kaya/Artifact/e0685ac — e0685ac367a6a3f700a9034a408caa1845938a6d
@@ -432,8 +458,11 @@ Reader question: how is it structured and why
 - kaya/Artifact/fa20cb2 — fa20cb292d213a3df260e904e09d79b92ded7589
 - kaya/Artifact/fad00f0 — fad00f0d8c1c8b95a940bc71bd7f010f74859f12
 - kaya/Artifact/fb240d3 — fb240d34a5a63e4598eb6df948a4b54c18be83f3
+- kaya/Artifact/fb326e2 — fb326e21a8e3217e23bc908c480006ecf50a7680
+- kaya/Artifact/fb94df3 — fb94df37f2c91d5c5205b035ba8831413bf09bbc
 - kaya/Artifact/fbd08ac — fbd08ac7a63976b3985b270856a4df7313d9f65c
 - kaya/Artifact/fbf8c2b — fbf8c2b3fe25380a18f6dd07b15d50170080fbb5
+- kaya/Artifact/fd022dd — fd022ddaddc612679f0e49c4800d252d1daae0bd
 - kaya/Artifact/fde2cb5 — fde2cb5e826fc533c42ce74a7372e1f18d61fb0e
 - kaya/Artifact/fe33a0b — fe33a0b43706e8d0dac36e4b2b9d6dea8b56ca52
 - kaya/Artifact/fe7214b — fe7214bda7f62b1dcea1507fa36a7f239afecf11
@@ -539,8 +568,16 @@ Reader question: how is it structured and why
 - kaya/Artifact/plans-2026-11-25-plan-kaya-msh-wai-adapter-idempotent-re-import-si — .wai/projects/kaya/plans/2026-11-25-plan-kaya-msh-wai-adapter-idempotent-re-import-si.md
 - kaya/Artifact/plans-2026-11-25-plan-kaya-w68-behavior-a-populated-exploration — .wai/projects/kaya/plans/2026-11-25-plan-kaya-w68-behavior-a-populated-exploration.md
 - kaya/Artifact/plans-2026-11-25-plan-kaya-ynj-three-seams-in-dependency-order-s — .wai/projects/kaya/plans/2026-11-25-plan-kaya-ynj-three-seams-in-dependency-order-s.md
+- kaya/Artifact/plans-2026-11-27-plan-add-doctor-dashboard-bridge-1-red-tests — .wai/projects/kaya/plans/2026-11-27-plan-add-doctor-dashboard-bridge-1-red-tests.md
+- kaya/Artifact/plans-2026-11-27-plan-add-genesis-fs-hardening-1-red-test-in-sr — .wai/projects/kaya/plans/2026-11-27-plan-add-genesis-fs-hardening-1-red-test-in-sr.md
+- kaya/Artifact/plans-2026-11-27-plan-add-update-check-1-red-new-tests-update — .wai/projects/kaya/plans/2026-11-27-plan-add-update-check-1-red-new-tests-update.md
+- kaya/Artifact/plans-2026-11-27-plan-add-usage-suggestions-1-red-tests-cli-rs — .wai/projects/kaya/plans/2026-11-27-plan-add-usage-suggestions-1-red-tests-cli-rs.md
+- kaya/Artifact/plans-2026-11-27-plan-dedupe-test-helpers-new-tests-common-mod-rs — .wai/projects/kaya/plans/2026-11-27-plan-dedupe-test-helpers-new-tests-common-mod-rs.md
 - kaya/Artifact/plans-2026-11-27-plan-kaya-bov-additive-genesis-feedback-subcomma — .wai/projects/kaya/plans/2026-11-27-plan-kaya-bov-additive-genesis-feedback-subcomma.md
 - kaya/Artifact/plans-2026-11-27-plan-kaya-haz-adopt-genesis-envelope-genesis — .wai/projects/kaya/plans/2026-11-27-plan-kaya-haz-adopt-genesis-envelope-genesis.md
+- kaya/Artifact/plans-2026-11-27-plan-unify-impact-git-plumbing-1-red-pin-curren — .wai/projects/kaya/plans/2026-11-27-plan-unify-impact-git-plumbing-1-red-pin-curren.md
+- kaya/Artifact/plans-2026-11-27-plan-unify-impact-git-plumbing-1-red-pin-today — .wai/projects/kaya/plans/2026-11-27-plan-unify-impact-git-plumbing-1-red-pin-today.md
+- kaya/Artifact/plans-2026-11-28-plan-kaya-c1r-red-tests-new-tests-in-tests-cli-rs — .wai/projects/kaya/plans/2026-11-28-plan-kaya-c1r-red-tests-new-tests-in-tests-cli-rs.md
 - kaya/Artifact/research-2026-11-16-orient-kaya-10k-closed-nine-field-kaya-event-v0-s — .wai/projects/kaya/research/2026-11-16-orient-kaya-10k-closed-nine-field-kaya-event-v0-s.md
 - kaya/Artifact/research-2026-11-16-orient-kaya-5cg-experiment-report-projection-with — .wai/projects/kaya/research/2026-11-16-orient-kaya-5cg-experiment-report-projection-with.md
 - kaya/Artifact/research-2026-11-16-orient-kaya-5ea-promotion-rate-cap-requirement-fr — .wai/projects/kaya/research/2026-11-16-orient-kaya-5ea-promotion-rate-cap-requirement-fr.md
@@ -1034,15 +1071,57 @@ Reader question: how is it structured and why
 - kaya/Artifact/research-2026-11-25-ship-kaya-l46-commit-the-4-file-change-impact-rs — .wai/projects/kaya/research/2026-11-25-ship-kaya-l46-commit-the-4-file-change-impact-rs.md
 - kaya/Artifact/research-2026-11-25-ship-kaya-msh-commit-the-3-file-fix-import-seam — .wai/projects/kaya/research/2026-11-25-ship-kaya-msh-commit-the-3-file-fix-import-seam.md
 - kaya/Artifact/research-2026-11-25-ship-kaya-ynj-commit-the-9-file-fix-admission-of — .wai/projects/kaya/research/2026-11-25-ship-kaya-ynj-commit-the-9-file-fix-admission-of.md
+- kaya/Artifact/research-2026-11-27-green-add-doctor-dashboard-bridge-doctor-landed-i — .wai/projects/kaya/research/2026-11-27-green-add-doctor-dashboard-bridge-doctor-landed-i.md
+- kaya/Artifact/research-2026-11-27-green-add-usage-suggestions-usage-message-in-sr — .wai/projects/kaya/research/2026-11-27-green-add-usage-suggestions-usage-message-in-sr.md
+- kaya/Artifact/research-2026-11-27-orient-add-doctor-dashboard-bridge-genesis-0-15-h — .wai/projects/kaya/research/2026-11-27-orient-add-doctor-dashboard-bridge-genesis-0-15-h.md
+- kaya/Artifact/research-2026-11-27-orient-add-genesis-fs-hardening-change-openspec-c — .wai/projects/kaya/research/2026-11-27-orient-add-genesis-fs-hardening-change-openspec-c.md
+- kaya/Artifact/research-2026-11-27-orient-add-update-check-genesis-update-check-con — .wai/projects/kaya/research/2026-11-27-orient-add-update-check-genesis-update-check-con.md
+- kaya/Artifact/research-2026-11-27-orient-add-usage-suggestions-change-openspec-chan — .wai/projects/kaya/research/2026-11-27-orient-add-usage-suggestions-change-openspec-chan.md
+- kaya/Artifact/research-2026-11-27-orient-dedupe-test-helpers-audited-every-suite-t — .wai/projects/kaya/research/2026-11-27-orient-dedupe-test-helpers-audited-every-suite-t.md
 - kaya/Artifact/research-2026-11-27-orient-kaya-bov-adopt-genesis-feedback-as-a-new — .wai/projects/kaya/research/2026-11-27-orient-kaya-bov-adopt-genesis-feedback-as-a-new.md
 - kaya/Artifact/research-2026-11-27-orient-kaya-haz-adopt-genesis-envelope-cli-enve — .wai/projects/kaya/research/2026-11-27-orient-kaya-haz-adopt-genesis-envelope-cli-enve.md
+- kaya/Artifact/research-2026-11-27-orient-unify-impact-git-plumbing-git-changed-path — .wai/projects/kaya/research/2026-11-27-orient-unify-impact-git-plumbing-git-changed-path.md
+- kaya/Artifact/research-2026-11-27-quality-ledger-add-doctor-dashboard-bridge-verifi — .wai/projects/kaya/research/2026-11-27-quality-ledger-add-doctor-dashboard-bridge-verifi.md
+- kaya/Artifact/research-2026-11-27-quality-ledger-add-genesis-fs-hardening-cargo-tes — .wai/projects/kaya/research/2026-11-27-quality-ledger-add-genesis-fs-hardening-cargo-tes.md
+- kaya/Artifact/research-2026-11-27-quality-ledger-add-update-check-cargo-test-37-37 — .wai/projects/kaya/research/2026-11-27-quality-ledger-add-update-check-cargo-test-37-37.md
+- kaya/Artifact/research-2026-11-27-quality-ledger-add-usage-suggestions-cargo-test-f — .wai/projects/kaya/research/2026-11-27-quality-ledger-add-usage-suggestions-cargo-test-f.md
+- kaya/Artifact/research-2026-11-27-quality-ledger-dedupe-test-helpers-cargo-test-36 — .wai/projects/kaya/research/2026-11-27-quality-ledger-dedupe-test-helpers-cargo-test-36.md
+- kaya/Artifact/research-2026-11-27-quality-ledger-dedupe-test-helpers-cargo-test-36-2 — .wai/projects/kaya/research/2026-11-27-quality-ledger-dedupe-test-helpers-cargo-test-36-2.md
+- kaya/Artifact/research-2026-11-27-quality-ledger-dedupe-test-helpers-cargo-test-36-3 — .wai/projects/kaya/research/2026-11-27-quality-ledger-dedupe-test-helpers-cargo-test-36-3.md
 - kaya/Artifact/research-2026-11-27-quality-ledger-kaya-bov-changed-src-commands — .wai/projects/kaya/research/2026-11-27-quality-ledger-kaya-bov-changed-src-commands.md
 - kaya/Artifact/research-2026-11-27-quality-ledger-kaya-haz-changed-cargo-toml-c — .wai/projects/kaya/research/2026-11-27-quality-ledger-kaya-haz-changed-cargo-toml-c.md
+- kaya/Artifact/research-2026-11-27-quality-ledger-unify-impact-git-plumbing-cargo-te — .wai/projects/kaya/research/2026-11-27-quality-ledger-unify-impact-git-plumbing-cargo-te.md
+- kaya/Artifact/research-2026-11-27-quality-ledger-unify-impact-git-plumbing-cargo-te-2 — .wai/projects/kaya/research/2026-11-27-quality-ledger-unify-impact-git-plumbing-cargo-te-2.md
+- kaya/Artifact/research-2026-11-27-red-add-doctor-dashboard-bridge-tests-doctor-rs-w — .wai/projects/kaya/research/2026-11-27-red-add-doctor-dashboard-bridge-tests-doctor-rs-w.md
+- kaya/Artifact/research-2026-11-27-red-add-genesis-fs-hardening-cargo-test-lib-pub — .wai/projects/kaya/research/2026-11-27-red-add-genesis-fs-hardening-cargo-test-lib-pub.md
+- kaya/Artifact/research-2026-11-27-red-add-update-check-tests-update-check-rs-with-u — .wai/projects/kaya/research/2026-11-27-red-add-update-check-tests-update-check-rs-with-u.md
+- kaya/Artifact/research-2026-11-27-red-add-usage-suggestions-cargo-test-test-cli-c — .wai/projects/kaya/research/2026-11-27-red-add-usage-suggestions-cargo-test-test-cli-c.md
+- kaya/Artifact/research-2026-11-27-red-dedupe-test-helpers-this-is-a-behavior-neutra — .wai/projects/kaya/research/2026-11-27-red-dedupe-test-helpers-this-is-a-behavior-neutra.md
 - kaya/Artifact/research-2026-11-27-red-kaya-bov-command-cargo-test-test-cli-exp — .wai/projects/kaya/research/2026-11-27-red-kaya-bov-command-cargo-test-test-cli-exp.md
 - kaya/Artifact/research-2026-11-27-red-kaya-haz-command-cargo-test-test-cli-exp — .wai/projects/kaya/research/2026-11-27-red-kaya-haz-command-cargo-test-test-cli-exp.md
+- kaya/Artifact/research-2026-11-27-red-unify-impact-git-plumbing-pin-the-failure-con — .wai/projects/kaya/research/2026-11-27-red-unify-impact-git-plumbing-pin-the-failure-con.md
+- kaya/Artifact/research-2026-11-27-red-unify-impact-git-plumbing-tests-impact-rs-imp — .wai/projects/kaya/research/2026-11-27-red-unify-impact-git-plumbing-tests-impact-rs-imp.md
+- kaya/Artifact/research-2026-11-27-ro5u-fixes-add-doctor-dashboard-bridge-corr-001-l — .wai/projects/kaya/research/2026-11-27-ro5u-fixes-add-doctor-dashboard-bridge-corr-001-l.md
+- kaya/Artifact/research-2026-11-27-ro5u-fixes-add-genesis-fs-hardening-excl-001-disp — .wai/projects/kaya/research/2026-11-27-ro5u-fixes-add-genesis-fs-hardening-excl-001-disp.md
+- kaya/Artifact/research-2026-11-27-ro5u-fixes-add-update-check-none-zero-critical — .wai/projects/kaya/research/2026-11-27-ro5u-fixes-add-update-check-none-zero-critical.md
+- kaya/Artifact/research-2026-11-27-ro5u-fixes-add-usage-suggestions-excl-001-disposi — .wai/projects/kaya/research/2026-11-27-ro5u-fixes-add-usage-suggestions-excl-001-disposi.md
+- kaya/Artifact/research-2026-11-27-ro5u-fixes-dedupe-test-helpers-none-zero-critic — .wai/projects/kaya/research/2026-11-27-ro5u-fixes-dedupe-test-helpers-none-zero-critic.md
+- kaya/Artifact/research-2026-11-27-ro5u-fixes-dedupe-test-helpers-none-zero-critic-2 — .wai/projects/kaya/research/2026-11-27-ro5u-fixes-dedupe-test-helpers-none-zero-critic-2.md
 - kaya/Artifact/research-2026-11-27-ro5u-fixes-kaya-bov-nothing-to-fix-0-critical-h — .wai/projects/kaya/research/2026-11-27-ro5u-fixes-kaya-bov-nothing-to-fix-0-critical-h.md
+- kaya/Artifact/research-2026-11-27-ro5u-fixes-unify-impact-git-plumbing-none-zero — .wai/projects/kaya/research/2026-11-27-ro5u-fixes-unify-impact-git-plumbing-none-zero.md
+- kaya/Artifact/research-2026-11-27-ship-add-doctor-dashboard-bridge-commits-28a383c — .wai/projects/kaya/research/2026-11-27-ship-add-doctor-dashboard-bridge-commits-28a383c.md
+- kaya/Artifact/research-2026-11-27-ship-close-add-genesis-fs-hardening-shipped-wri — .wai/projects/kaya/research/2026-11-27-ship-close-add-genesis-fs-hardening-shipped-wri.md
+- kaya/Artifact/research-2026-11-27-ship-close-add-update-check-shipped-update-chec — .wai/projects/kaya/research/2026-11-27-ship-close-add-update-check-shipped-update-chec.md
+- kaya/Artifact/research-2026-11-27-ship-close-add-usage-suggestions-shipped-src-ma — .wai/projects/kaya/research/2026-11-27-ship-close-add-usage-suggestions-shipped-src-ma.md
+- kaya/Artifact/research-2026-11-27-ship-close-dedupe-test-helpers-shipped-helpers — .wai/projects/kaya/research/2026-11-27-ship-close-dedupe-test-helpers-shipped-helpers.md
+- kaya/Artifact/research-2026-11-27-ship-close-unify-impact-git-plumbing-shipped-gi — .wai/projects/kaya/research/2026-11-27-ship-close-unify-impact-git-plumbing-shipped-gi.md
 - kaya/Artifact/research-2026-11-27-ship-kaya-bov-kaya-bov-closed-commit-feat-feedb — .wai/projects/kaya/research/2026-11-27-ship-kaya-bov-kaya-bov-closed-commit-feat-feedb.md
 - kaya/Artifact/research-2026-11-27-ship-kaya-haz-staging-ticket-files-cargo-toml-c — .wai/projects/kaya/research/2026-11-27-ship-kaya-haz-staging-ticket-files-cargo-toml-c.md
+- kaya/Artifact/research-2026-11-28-orient-kaya-c1r-ticket-wire-genesis-feedback-s — .wai/projects/kaya/research/2026-11-28-orient-kaya-c1r-ticket-wire-genesis-feedback-s.md
+- kaya/Artifact/research-2026-11-28-quality-ledger-kaya-c1r-tests-cargo-test-26-su — .wai/projects/kaya/research/2026-11-28-quality-ledger-kaya-c1r-tests-cargo-test-26-su.md
+- kaya/Artifact/research-2026-11-28-red-kaya-c1r-cargo-test-test-cli-4-new-tests — .wai/projects/kaya/research/2026-11-28-red-kaya-c1r-cargo-test-test-cli-4-new-tests.md
+- kaya/Artifact/research-2026-11-28-ro5u-fixes-kaya-c1r-1-high-std-env-args-p — .wai/projects/kaya/research/2026-11-28-ro5u-fixes-kaya-c1r-1-high-std-env-args-p.md
+- kaya/Artifact/research-2026-11-28-ship-kaya-c1r-commit-staged-next-on-main-bd-kaya — .wai/projects/kaya/research/2026-11-28-ship-kaya-c1r-commit-staged-next-on-main-bd-kaya.md
 
 ### Runs
 - kaya/Run/cargo-test-results — passed 430, failed 0, ignored 0
@@ -1055,6 +1134,6 @@ Reader question: how is it structured and why
 - kaya/Source/openspec-changes-add-core-research-record-specs-kaya-promotion-spec.md@43b606f — openspec/changes/add-core-research-record/specs/kaya-promotion/spec.md@43b606f
 - kaya/Source/wai-projects-kaya-designs-2026-11-16-post-bootstrap-alignment-consumers-mvp-1-accep.md@43b606f — .wai/projects/kaya/designs/2026-11-16-post-bootstrap-alignment-consumers-mvp-1-accep.md@43b606f
 
-_1017 nodes from 1158 events._
+_1096 nodes from 1237 events._
 
 <!-- kaya:end generated:publication.product.architecture-design -->
