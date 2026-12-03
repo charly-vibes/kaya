@@ -146,10 +146,14 @@ impl DoctorCheck for ConfigCheck {
         "Verify the tool's config file parses and names valid keys"
     }
 
+    /// No config file exists today, so the check is wired and always
+    /// reports not-applicable — never healthy (genesis 0.17 hook).
+    fn not_applicable(&self) -> Option<String> {
+        Some("kaya has no config file today: publication and verification options are CLI flags".into())
+    }
+
     fn run(&self, _root: &Path) -> Result<Vec<LintResult>, Box<dyn std::error::Error>> {
-        Ok(vec![not_applicable_result(
-            "kaya has no config file today: publication and verification options are CLI flags",
-        )])
+        Ok(vec![])
     }
 }
 
@@ -205,10 +209,17 @@ impl DoctorCheck for ManagedBlocksCheck {
         "Verify configured managed blocks match their generated content"
     }
 
+    /// kaya's managed-block state is publication's own vocabulary, enforced
+    /// at build time — wired and always not-applicable (genesis 0.17 hook).
+    fn not_applicable(&self) -> Option<String> {
+        Some(
+            "kaya's managed-block state is publication's own vocabulary, enforced at build time"
+                .into(),
+        )
+    }
+
     fn run(&self, _root: &Path) -> Result<Vec<LintResult>, Box<dyn std::error::Error>> {
-        Ok(vec![not_applicable_result(
-            "kaya's managed-block state is publication's own vocabulary, enforced at build time",
-        )])
+        Ok(vec![])
     }
 }
 

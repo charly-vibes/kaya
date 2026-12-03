@@ -35,15 +35,9 @@ fn doctor_envelope(report: &genesis::doctor::DoctorReport) -> Envelope {
         .map(|entry| {
             let status = match entry.status {
                 CheckStatus::Pass => "pass",
-                CheckStatus::Warn | CheckStatus::Fail => {
-                    if entry.message.starts_with("not applicable") {
-                        NOT_APPLICABLE
-                    } else if matches!(entry.status, CheckStatus::Fail) {
-                        "fail"
-                    } else {
-                        "warn"
-                    }
-                }
+                CheckStatus::NotApplicable => NOT_APPLICABLE,
+                CheckStatus::Warn => "warn",
+                CheckStatus::Fail => "fail",
             };
             serde_json::json!({
                 "name": entry.name,
