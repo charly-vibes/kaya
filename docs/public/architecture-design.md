@@ -467,6 +467,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/fe33a0b — fe33a0b43706e8d0dac36e4b2b9d6dea8b56ca52
 - kaya/Artifact/fe7214b — fe7214bda7f62b1dcea1507fa36a7f239afecf11
 - kaya/Artifact/fe7c3c9 — fe7c3c93c33211cf62702b6690c1266d99fda316
+- kaya/Artifact/fead2ca — fead2ca6c619670b34e1d84283f068b4ed7e8434
 - kaya/Artifact/fedd8d4 — fedd8d405ea2ee5136c22694381ce9f614fb9a0e
 - kaya/Artifact/ff8a2f6 — ff8a2f6b8f1fb0b9d99c61ad8682eb06cc72e10a
 - kaya/Artifact/handoffs-2026-11-17-session-end — .wai/projects/kaya/handoffs/2026-11-17-session-end.md
@@ -1134,6 +1135,6 @@ Reader question: how is it structured and why
 - kaya/Source/openspec-changes-add-core-research-record-specs-kaya-promotion-spec.md@43b606f — openspec/changes/add-core-research-record/specs/kaya-promotion/spec.md@43b606f
 - kaya/Source/wai-projects-kaya-designs-2026-11-16-post-bootstrap-alignment-consumers-mvp-1-accep.md@43b606f — .wai/projects/kaya/designs/2026-11-16-post-bootstrap-alignment-consumers-mvp-1-accep.md@43b606f
 
-_1096 nodes from 1237 events._
+_1097 nodes from 1238 events._
 
 <!-- kaya:end generated:publication.product.architecture-design -->
