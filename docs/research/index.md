@@ -463,6 +463,7 @@ tests and in real use.
 - kaya/Artifact/f45d47a — f45d47a243c9c38f88abfeb812fde4ec50f4e823
 - kaya/Artifact/f4a7993 — f4a7993d2068cefc3dffc70f14c1832d2aea4229
 - kaya/Artifact/f7f9752 — f7f97522ef8abf3d52130c0a0ea49e37e61b320f
+- kaya/Artifact/f8d12bd — f8d12bdb62c7f96db088ada1ea370f779594addb
 - kaya/Artifact/f91b1e7 — f91b1e7fd045893f7566328761ac4e554ff44ad0
 - kaya/Artifact/f965984 — f96598435402ea93e855f8bf8acba8f29f702dd7
 - kaya/Artifact/fa20cb2 — fa20cb292d213a3df260e904e09d79b92ded7589
@@ -1145,5 +1146,5 @@ tests and in real use.
 - kaya/Source/openspec-changes-add-core-research-record-specs-kaya-promotion-spec.md@43b606f — openspec/changes/add-core-research-record/specs/kaya-promotion/spec.md@43b606f
 - kaya/Source/wai-projects-kaya-designs-2026-11-16-post-bootstrap-alignment-consumers-mvp-1-accep.md@43b606f — .wai/projects/kaya/designs/2026-11-16-post-bootstrap-alignment-consumers-mvp-1-accep.md@43b606f
 
-_1097 nodes from 1238 events._
+_1098 nodes from 1239 events._
 <!-- kaya:end generated:orientation.research-map -->
