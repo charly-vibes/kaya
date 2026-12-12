@@ -3,15 +3,35 @@
 
 pre-commit:
   commands:
+# sad:managed:start
+    sad-check:
+      run: sad check
+# sad:managed:end
     bd:
       run: bd hooks run pre-commit
     # ddl:managed:start (pre-commit)
     ddl-ah-check:
       run: ah check
     ddl-pretender-gate:
-      run: pretender check --diff-only --mode gate
+      run: pretender check --staged --mode gate
     ddl-spk-lint:
       run: spk lint openspec/specs || test $? -eq 2
+    ddl-close-evidence:
+      run: |
+        set -eu
+        # The scan must see the POST-export index (DDL-c0a9.12): lefthook gives no
+        # ordering guarantee under `parallel: true` (`priority` only orders when
+        # `parallel: false` or `piped: true`), so the gate re-exports itself.
+        if git ls-files --error-unmatch -- .beads/issues.jsonl >/dev/null 2>&1; then
+          if command -v bd >/dev/null 2>&1; then
+            if bd export -o .beads/issues.jsonl 2>/dev/null; then
+              git add -f .beads/issues.jsonl 2>/dev/null || echo "close-evidence: could not stage the refreshed export — gating the index as-is" >&2
+            else
+              echo "close-evidence: bd export failed — gating the staged export as-is" >&2
+            fi
+          fi
+        fi
+        ddl gates close-evidence --staged
     # ddl:managed:end (pre-commit)
     record-verify-staged:
       run: cargo run --quiet -- check --index --fail-on-stale-authored
@@ -20,6 +40,10 @@ pre-commit:
 
 pre-push:
   commands:
+# sad:managed:start
+    sad-check:
+      run: sad check
+# sad:managed:end
     bd:
       run: bd hooks run pre-push
     # ddl:managed:start (pre-push)
@@ -28,3 +52,10 @@ pre-push:
     # ddl:managed:end (pre-push)
     record-verify:
       run: just record-verify
+
+commit-msg:
+  commands:
+    # ddl:managed:start (commit-msg)
+    ddl-commit-citation:
+      run: ddl gates commit-citation {1}
+    # ddl:managed:end (commit-msg)
