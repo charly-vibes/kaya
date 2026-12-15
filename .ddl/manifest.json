@@ -1,0 +1,25 @@
+{
+  "ddl_version": "0.14.1",
+  "migration_state": "none",
+  "tools": {
+    "specodelic": {
+      "installed": "0.16.0",
+      "source": "environment",
+      "status": "installed",
+      "compatible": ">=0.0.0"
+    },
+    "ah": {
+      "installed": "0.13.0",
+      "source": "environment",
+      "status": "installed",
+      "compatible": ">=0.0.0"
+    },
+    "kaya": {
+      "installed": "0.4.2",
+      "source": "environment",
+      "status": "installed",
+      "compatible": ">=0.0.0"
+    }
+  },
+  "inited": []
+}
