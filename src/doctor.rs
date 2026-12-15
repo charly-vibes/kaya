@@ -149,7 +149,10 @@ impl DoctorCheck for ConfigCheck {
     /// No config file exists today, so the check is wired and always
     /// reports not-applicable — never healthy (genesis 0.17 hook).
     fn not_applicable(&self) -> Option<String> {
-        Some("kaya has no config file today: publication and verification options are CLI flags".into())
+        Some(
+            "kaya has no config file today: publication and verification options are CLI flags"
+                .into(),
+        )
     }
 
     fn run(&self, _root: &Path) -> Result<Vec<LintResult>, Box<dyn std::error::Error>> {
