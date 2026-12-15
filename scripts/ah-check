@@ -9,8 +9,8 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ ! -x "$repo/target/release/kaya" ]]; then
-	echo "scripts/ah-check: $repo/target/release/kaya is missing; run 'cargo build --release' first" >&2
-	exit 1
+	echo "scripts/ah-check: building target/release/kaya" >&2
+	(cd "$repo" && cargo build --release --quiet)
 fi
 
 export PATH="$repo/target/release:$PATH"
