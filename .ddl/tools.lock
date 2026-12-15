@@ -67,7 +67,7 @@ source = "https://github.com/gastownhall/beads/releases/download/v1.3.4/beads_1.
 source = "https://github.com/gastownhall/beads/releases/download/v1.3.4/beads_1.3.4_windows_arm64.zip"
 
 [tools.ddl]
-version = "0.14.2"
+version = "0.14.3"
 
 [tools.dont]
 version = "0.2.2"
@@ -206,6 +206,8 @@ source = "https://github.com/charly-vibes/specodelic/releases/download/v0.16.0/s
 
 [tools.specodelic.targets.linux-amd64]
 source = "https://github.com/charly-vibes/specodelic/releases/download/v0.16.0/specodelic_0.16.0_linux_amd64.tar.gz"
+sha256 = "690438b7704c42f83607afa95f155f0e69943649e26086f9181b0b918e19dca9"
+provenance = "machine-verified"
 
 [tools.specodelic.targets.linux-arm64]
 source = "https://github.com/charly-vibes/specodelic/releases/download/v0.16.0/specodelic_0.16.0_linux_arm64.tar.gz"
