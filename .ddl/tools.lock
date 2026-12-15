@@ -91,25 +91,25 @@ source = "https://github.com/charly-vibes/dont/releases/download/v0.2.2/dont_0.2
 source = "https://github.com/charly-vibes/dont/releases/download/v0.2.2/dont_0.2.2_windows_arm64.zip"
 
 [tools.kaya]
-version = "0.4.1"
+version = "0.4.2"
 
 [tools.kaya.targets.darwin-amd64]
-source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.1/kaya_0.4.1_darwin_amd64.tar.gz"
+source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.2/kaya_0.4.2_darwin_amd64.tar.gz"
 
 [tools.kaya.targets.darwin-arm64]
-source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.1/kaya_0.4.1_darwin_arm64.tar.gz"
+source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.2/kaya_0.4.2_darwin_arm64.tar.gz"
 
 [tools.kaya.targets.linux-amd64]
-source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.1/kaya_0.4.1_linux_amd64.tar.gz"
+source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.2/kaya_0.4.2_linux_amd64.tar.gz"
 
 [tools.kaya.targets.linux-arm64]
-source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.1/kaya_0.4.1_linux_arm64.tar.gz"
+source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.2/kaya_0.4.2_linux_arm64.tar.gz"
 
 [tools.kaya.targets.windows-amd64]
-source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.1/kaya_0.4.1_windows_amd64.zip"
+source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.2/kaya_0.4.2_windows_amd64.zip"
 
 [tools.kaya.targets.windows-arm64]
-source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.1/kaya_0.4.1_windows_arm64.zip"
+source = "https://github.com/charly-vibes/kaya/releases/download/v0.4.2/kaya_0.4.2_windows_arm64.zip"
 
 [tools.openspec]
 version = "2.1.0"
