@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-15
+
+### Changed
+- The CI tool environment is declared in `.ddl/tools.toml` and CI gates run
+  through the ddl-managed lock instead of ad-hoc installs (DDL-5f0m); gate
+  tools `ah` (0.13.0) and `specodelic` (0.16.0) are declared as repo-local
+  rows, and `ddl` is pinned to 0.14.3 for the npm launcher-in-place bind fix
+  (0.14.2's invocation-name shim fix before it).
+
+### Fixed
+- The release bootstrap artifact is downloaded under its checksums.txt name,
+  and the bootstrap artifact name matches the release version, so CI smoke
+  installs stay verifiable (checksum + provenance) end to end.
+
 ## [0.4.1] - 2026-11-25
 
 ### Fixed
