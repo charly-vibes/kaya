@@ -44,6 +44,7 @@ Reader question: how is it structured and why
 - kaya/Finding/2026-11-25-5be3a163 — Finding — Doc audit 2026-11-24: the kaya-managed human surface was navigational, not explanatory - getting-started and reference were citation stubs, five products and two collections had no backing documents, and newcomer comprehension flowed around kaya through README and openspec specs.
 
 ### Artifacts
+- kaya/Artifact/0019b32 — 0019b3282f1645a94b93cc4960714766e7189ce9
 - kaya/Artifact/0029641 — 0029641f432c4e38e55934810af318ffa8025e0f
 - kaya/Artifact/01618d8 — 01618d8f62ac2da8c0ce34502d078f5f76e0ac78
 - kaya/Artifact/0291837 — 0291837f8bc4a4356e97a7188589ce55bcdab13b
@@ -51,7 +52,9 @@ Reader question: how is it structured and why
 - kaya/Artifact/05748b5 — 05748b566e5dc59c23373f5daafd9ec7a0958881
 - kaya/Artifact/05e7245 — 05e7245afbf253d12b9af3b48a4148fe343ae617
 - kaya/Artifact/06b7a07 — 06b7a07cce9a543f94d66c32719ec1a6def94a97
+- kaya/Artifact/075e627 — 075e627f267e3875c2418f871a0c476572a207ab
 - kaya/Artifact/0cd2fd6 — 0cd2fd6af445980341e9687ca6ebb1b36882ba6c
+- kaya/Artifact/0e88748 — 0e8874821c7cf17a32587ff28d270e2818bccaad
 - kaya/Artifact/0f3b8b2 — 0f3b8b2c8a6476ca728476be3e5ec4484583dbe5
 - kaya/Artifact/10d7f0e — 10d7f0e96cfc704561cb3d9f7a2263e7a19c19bf
 - kaya/Artifact/14a0112 — 14a01124f02fca3122608c9d81418c21c145e623
@@ -81,6 +84,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/33e0fde — 33e0fde1b6b6bbba4e2075e1bb5ed2877abd8043
 - kaya/Artifact/360a769 — 360a7693c57c64257499406a57aa2ade2a099d82
 - kaya/Artifact/36ab8f5 — 36ab8f5d48b48f40d03ba59b47e23f413eba1e62
+- kaya/Artifact/36b2a18 — 36b2a189aec8be09ea5860e6e61ea08bc273ae95
 - kaya/Artifact/373f5f7 — 373f5f716f9397c79c0406fabf10530c68189ab2
 - kaya/Artifact/38c627f — 38c627f142538acdc71bd875ed102f2fd86d850c
 - kaya/Artifact/395c006 — 395c0065adddaeefa3dda5b850d4706166205ac0
@@ -96,12 +100,15 @@ Reader question: how is it structured and why
 - kaya/Artifact/449a102 — 449a102f3760670a2f654dc1923c76c7ef8d9bb0
 - kaya/Artifact/4631c67 — 4631c67c796e57fc35b8758299c7ef68ecc2aeac
 - kaya/Artifact/47cfa26 — 47cfa26ec063bcf0c4f77b24d8c946296b6fe932
+- kaya/Artifact/49e9155 — 49e9155ada8eb19abf1eef94aa2711f2f454f986
 - kaya/Artifact/4a68ae2 — 4a68ae24475e6cacf6cff2efdc6081852c0a702e
 - kaya/Artifact/4e48758 — 4e487581cbeff580de42a6ca9072eef3008653eb
+- kaya/Artifact/4f52316 — 4f52316170bb8517c9332a7f0753c5423af343e0
 - kaya/Artifact/510751b — 510751b95220661ef118a3a59d3447e22ae125d3
 - kaya/Artifact/55a9e2e — 55a9e2e42fe470e43c5fc76732e26ebc9a0bb9da
 - kaya/Artifact/565343c — 565343cf4dd30d4b1b010acb332259ecb44127f4
 - kaya/Artifact/59fea0a — 59fea0aec4136495b44e93afefdae9590c49851c
+- kaya/Artifact/5a22569 — 5a22569c13d4175c2ed0b68330b8d40fcae9776b
 - kaya/Artifact/5b05375 — 5b05375218c2ef266eee1f870d4917b377d415cc
 - kaya/Artifact/5c5cd1c — 5c5cd1cc140a40f26159a258b89958b418968390
 - kaya/Artifact/5c7e381 — 5c7e381572839a48074d71c0f4a8910bcafaec10
@@ -115,6 +122,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/64ebc5c — 64ebc5c092f2ffe75476aa33ce5584cd964364a9
 - kaya/Artifact/650eef8 — 650eef8b310bc088724ec7cf340f0f9326df0a61
 - kaya/Artifact/664b918 — 664b9186c2ce76cc1e8c0bf74771d55bd7b436b0
+- kaya/Artifact/66f6104 — 66f6104972cd26dfa4611817bab1e71f9c1b8b6a
 - kaya/Artifact/6789829 — 678982988a8009a125886c8ecab964363bcc2f3d
 - kaya/Artifact/680f4d0 — 680f4d0f2c764791f646ef6d978aebab78182c89
 - kaya/Artifact/687b6d9 — 687b6d962743a6eeb544cb6ffcd0b184bd35a610
@@ -124,6 +132,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/6ab7285 — 6ab728512593a7a151949800c8f912d9e24fd97a
 - kaya/Artifact/6b41ea5 — 6b41ea5942a76cfe962e5d36acde4a3622450ac1
 - kaya/Artifact/6b7dfd2 — 6b7dfd2976536806ca270cea98db2c391cd0be69
+- kaya/Artifact/6bad4f5 — 6bad4f5bd4081031ad20bbeee31cd75db1d836b8
 - kaya/Artifact/6ca120a — 6ca120a3048433384050f786778a908e8b4e8c44
 - kaya/Artifact/6dcd9d2 — 6dcd9d27d1c178bf1d6075e14a9232ae53dec0a0
 - kaya/Artifact/73277d9 — 73277d9d4964b1562d7f8f1a4c0da5c4e7a206e9
@@ -147,6 +156,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/88fad72 — 88fad729b2e70b97e33f8f115049f17acb65e908
 - kaya/Artifact/89e8f1b — 89e8f1b7634209ea108c1631f36376177c31998f
 - kaya/Artifact/8c0be76 — 8c0be763cc2ad689c594add43815263bf7448979
+- kaya/Artifact/8ed6cb8 — 8ed6cb83367c8780e2022c87a8de683e3015da87
 - kaya/Artifact/8f23fe1 — 8f23fe1a4044cebb9faa62735451500f9030e66a
 - kaya/Artifact/8f45b8b — 8f45b8b310ba7becc24b20cf9f545807fe317119
 - kaya/Artifact/8f5ffb4 — 8f5ffb45b0bf6f3ddb55b1af4bed098a3b5068d6
@@ -158,6 +168,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/94fba07 — 94fba0738208890e5b8f5061eed6244c3e2901d7
 - kaya/Artifact/950e98e — 950e98e7ddc019a70add640d361cab74be668f9a
 - kaya/Artifact/95ab163 — 95ab1637587022a8abefc08b5bb8d11df68b63f3
+- kaya/Artifact/97f864a — 97f864a6191db06fc57e7cdd62589abf3bbdd778
 - kaya/Artifact/9a51d1e — 9a51d1ef20e513b85080c751fe949f66eedb9955
 - kaya/Artifact/9c9e761 — 9c9e76144b026281f4c52e2458ab5d8ec4b1a2a0
 - kaya/Artifact/9d2df87 — 9d2df8796fe8563c3e82277fa6db32429359a8af
@@ -167,9 +178,11 @@ Reader question: how is it structured and why
 - kaya/Artifact/a28aa65 — a28aa65b960507ca07bbbaf76fceacaf2567620b
 - kaya/Artifact/a2b5e44 — a2b5e44e17bbb6917e5d10fab25ddf04c0feadf2
 - kaya/Artifact/a2e2de8 — a2e2de8de4c72fd406befe4a2d57cfc9fce588da
+- kaya/Artifact/a360702 — a360702011014c4e0b010b827ca6625721ebed7c
 - kaya/Artifact/a3ecdc2 — a3ecdc294927a6a915831c4ed7ed73808897970c
 - kaya/Artifact/a68206a — a68206a258ed7a67142c9cba0924751904b0d682
 - kaya/Artifact/a6ca73b — a6ca73b5229bd891dbfcdd0cb23df28e0c713b96
+- kaya/Artifact/a747e11 — a747e117413790fe847c2c63114b3a2e1503279d
 - kaya/Artifact/a80ded8 — a80ded8bd257ffb243671ab5347c769dfe71c46b
 - kaya/Artifact/a88da11 — a88da1195e50f482746587634549c24403691df2
 - kaya/Artifact/a93bc64 — a93bc64afd8931f9859a61bea12c9a3019c37b60
@@ -190,6 +203,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/b9e5f78 — b9e5f788667b90419e1d5b1b021b8d374fd67c17
 - kaya/Artifact/bb3cd72 — bb3cd72def5e7ef4ac39f6de03cde2747abbf38e
 - kaya/Artifact/bc191e0 — bc191e052041446c284631d09916cd8d032d8735
+- kaya/Artifact/bdc1f7c — bdc1f7c69b4c47b46c8f950af39de02dba2d4a95
 - kaya/Artifact/be29c33 — be29c334a2d997b30faf64b411cb50f6b4e72b1d
 - kaya/Artifact/c0c767d — c0c767d1ac6d43b510ce258ea2a1e86553b6b0ed
 - kaya/Artifact/c2afedf — c2afedfe113c0a83ccfc954e1943117f5052f064
@@ -213,6 +227,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/d75b9ac — d75b9ac3b3f9e062e35999926f263c79bd0aa841
 - kaya/Artifact/d77ce26 — d77ce26ecc8618932ecbc4d3dc657781af31c5ca
 - kaya/Artifact/d798c72 — d798c7230f169dc61792d783842e87a90359b964
+- kaya/Artifact/db8d544 — db8d5440f7e8c8aec95246039b869f16b36b2a48
 - kaya/Artifact/dbc31ee — dbc31ee2d4b636fced28bf02219a1c4a3ab6d978
 - kaya/Artifact/de25f71 — de25f7145ffa17ffb1b8d1f10506ef70d656425e
 - kaya/Artifact/de6efeb — de6efeb65a4a3cb361c8aa3a7c3011129cffe1d1
@@ -442,9 +457,11 @@ Reader question: how is it structured and why
 - kaya/Artifact/ea63a73 — ea63a730fd1f5c63caaaaea1a07c637639c483bd
 - kaya/Artifact/eb4f2c9 — eb4f2c98e2c6201803b8a5a8ec81207bb6a1ac7a
 - kaya/Artifact/ec6371e — ec6371e1cdad62d26f8f2104618f49416ae9967d
+- kaya/Artifact/ecad6a0 — ecad6a01783c8ce2b74ae882ad79da325d6c7e63
 - kaya/Artifact/ecb28f8 — ecb28f8dc84a8e18552c17e2bfbf0e3dd0ca3cc8
 - kaya/Artifact/ed2474f — ed2474fb56318a36230a34922d5eef2e312829b6
 - kaya/Artifact/ed9adef — ed9adefbeaff44438d60c4bcd07532f0e4a01b66
+- kaya/Artifact/ee32418 — ee32418b643aed90fd1b5f72925451f47102af4f
 - kaya/Artifact/eecd2c4 — eecd2c458fcb09767749d8199672d02dc7acd14e
 - kaya/Artifact/f102b96 — f102b9685e781aaa50953c25305835be061c6f7d
 - kaya/Artifact/f2709ac — f2709ac34c57a2489f778b4dde40579c69f1dc12
@@ -457,6 +474,7 @@ Reader question: how is it structured and why
 - kaya/Artifact/f91b1e7 — f91b1e7fd045893f7566328761ac4e554ff44ad0
 - kaya/Artifact/f965984 — f96598435402ea93e855f8bf8acba8f29f702dd7
 - kaya/Artifact/fa20cb2 — fa20cb292d213a3df260e904e09d79b92ded7589
+- kaya/Artifact/faa8ada — faa8ada7ec23eb019e1ea85c7755ef401a7b7456
 - kaya/Artifact/fad00f0 — fad00f0d8c1c8b95a940bc71bd7f010f74859f12
 - kaya/Artifact/fb240d3 — fb240d34a5a63e4598eb6df948a4b54c18be83f3
 - kaya/Artifact/fb326e2 — fb326e21a8e3217e23bc908c480006ecf50a7680
@@ -1136,6 +1154,6 @@ Reader question: how is it structured and why
 - kaya/Source/openspec-changes-add-core-research-record-specs-kaya-promotion-spec.md@43b606f — openspec/changes/add-core-research-record/specs/kaya-promotion/spec.md@43b606f
 - kaya/Source/wai-projects-kaya-designs-2026-11-16-post-bootstrap-alignment-consumers-mvp-1-accep.md@43b606f — .wai/projects/kaya/designs/2026-11-16-post-bootstrap-alignment-consumers-mvp-1-accep.md@43b606f
 
-_1098 nodes from 1239 events._
+_1116 nodes from 1257 events._
 
 <!-- kaya:end generated:publication.product.architecture-design -->
