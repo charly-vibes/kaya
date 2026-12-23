@@ -12,6 +12,7 @@
 use std::path::Path;
 
 use chrono::{DateTime, SecondsFormat, Utc};
+use genesis::digest::{Digest, DigestAlgo};
 use serde_json::json;
 
 use crate::event::{self, Actor, ActorType, Event, Provenance, SCHEMA_V0, Subject};
@@ -84,7 +85,9 @@ pub fn capture(bundle_path: &Path, project: &str) -> Result<Vec<Event>, AdapterE
             project,
             repo_key,
             scope,
-            &digest,
+            &Digest::new(DigestAlgo::Sha256, &digest).map_err(|err| {
+                bundle_failure(&bundle_name, format!("bundle digest is invalid: {err}"))
+            })?,
             &named,
         )?);
     }
@@ -100,7 +103,7 @@ fn capture_entry(
     project: &str,
     repo_key: &str,
     scope: &str,
-    digest: &str,
+    digest: &Digest,
     named: &str,
 ) -> Result<Event, AdapterError> {
     let entry_id = string_field(bundle_name, entry, "id", named)?;
@@ -125,10 +128,10 @@ fn capture_entry(
         "topic": topic,
         "scope": scope,
         "repo_key": repo_key,
-        "bundle_digest": digest,
+        "bundle_digest": digest.hex(),
     });
     let event = Event {
-        id: event_id(project, &timestamp, digest, &data),
+        id: event_id(project, &timestamp, digest.hex(), &data),
         schema: SCHEMA_V0.to_owned(),
         r#type: EVENT_TYPE.to_owned(),
         timestamp,
@@ -144,9 +147,9 @@ fn capture_entry(
         provenance: Provenance {
             tool: TOOL.to_owned(),
             version: SOURCE_VERSION.to_owned(),
-            reference: digest.to_owned(),
+            reference: digest.hex().to_owned(),
         },
-        artifacts: vec![format!("sha256:{digest}")],
+        artifacts: vec![digest.to_string()],
     };
 
     // Refuse to emit a record the ledger would later reject.

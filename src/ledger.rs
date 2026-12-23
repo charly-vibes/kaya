@@ -16,6 +16,7 @@ use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
+use genesis::digest::{Digest as GenesisDigest, DigestAlgo};
 use sha2::{Digest, Sha256};
 
 use crate::event::{self, Event, SCHEMA_V0};
@@ -162,7 +163,7 @@ impl Ledger {
             return Err(self.digest_mismatch(anchor, bytes, line));
         }
         let prefix = &bytes[..anchor.byte_len];
-        if sha256_hex(prefix) != anchor.digest {
+        if sha256_hex(prefix) != anchor.digest.hex() {
             let line = first_differing_line(anchor, &Anchor::of(prefix));
             return Err(self.digest_mismatch(anchor, bytes, line));
         }
@@ -197,7 +198,7 @@ impl Ledger {
             format!(
                 "ledger {} does not match its anchor: line {line} differs (anchor digest {} over {} bytes, current digest {} over {} bytes); refusing to serve from unverifiable history",
                 self.path.display(),
-                anchor.digest,
+                anchor.digest.hex(),
                 anchor.byte_len,
                 sha256_hex(bytes),
                 bytes.len()
@@ -410,11 +411,11 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Anchor {
     /// SHA-256 over the anchored ledger byte sequence.
-    pub digest: String,
+    pub digest: GenesisDigest,
     /// Number of anchored bytes; the ledger may grow beyond this prefix.
     pub byte_len: usize,
     /// Ordered SHA-256 of each newline-terminated line in the prefix.
-    pub line_digests: Vec<String>,
+    pub line_digests: Vec<GenesisDigest>,
 }
 
 impl Anchor {
@@ -432,10 +433,13 @@ impl Anchor {
                 start = index + 1;
             }
         }
+        let tagged = |hex: String| {
+            GenesisDigest::new(DigestAlgo::Sha256, &hex).expect("sha256 hex is always valid")
+        };
         Self {
-            digest: sha256_hex(bytes),
+            digest: tagged(sha256_hex(bytes)),
             byte_len: bytes.len(),
-            line_digests,
+            line_digests: line_digests.into_iter().map(tagged).collect(),
         }
     }
 }

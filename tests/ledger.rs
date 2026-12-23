@@ -197,7 +197,11 @@ fn digests_are_stable_across_reads() {
     let bytes = fs::read(&path).unwrap();
     let anchor = Anchor::of(&bytes);
     assert_eq!(anchor, Anchor::of(&fs::read(&path).unwrap()));
-    assert_eq!(anchor.digest, sha256_hex(&bytes));
+    assert_eq!(anchor.digest.hex(), sha256_hex(&bytes));
+    assert_eq!(
+        anchor.digest.to_string(),
+        format!("sha256:{}", sha256_hex(&bytes))
+    );
     assert_eq!(anchor.byte_len, bytes.len());
     assert_eq!(anchor.line_digests.len(), 2);
 
@@ -305,8 +309,8 @@ fn empty_ledger_digest_is_sha256_of_no_bytes() {
     assert_eq!(recovery, Recovery::default());
 
     let anchor = Anchor::of(&fs::read(&path).unwrap());
-    assert_eq!(anchor.digest, EMPTY_SHA256);
-    assert_eq!(anchor.digest, sha256_hex(b""));
+    assert_eq!(anchor.digest.hex(), EMPTY_SHA256);
+    assert_eq!(anchor.digest.hex(), sha256_hex(b""));
     assert_eq!(anchor.byte_len, 0);
     assert!(anchor.line_digests.is_empty());
     let (events, recovery) = ledger.read_verified(&anchor).unwrap();

@@ -4,8 +4,10 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 use assert_cmd::Command;
+use genesis::digest::{Digest, DigestAlgo};
 use kaya::adapters::{REGISTRY, turu};
 use kaya::event::{ActorType, SCHEMA_V0, to_line};
 use kaya::ledger::sha256_hex;
@@ -247,6 +249,18 @@ fn provenance_names_turu_bundle_digest_and_repo_key() {
             "artifacts are path-independent"
         );
         assert_eq!(event.data["bundle_digest"], json!(digest));
+
+        // The tagged digest survives serialization as the plain `algo:hex`
+        // string and parses back to an equal Digest.
+        let stored = serde_json::to_value(event).expect("event is serializable");
+        let artifact = stored["artifacts"][0]
+            .as_str()
+            .expect("artifact is a string");
+        let parsed = Digest::from_str(artifact).expect("artifact is an algo:hex digest");
+        assert_eq!(parsed.to_string(), artifact);
+        assert_eq!(parsed.algo(), DigestAlgo::Sha256);
+        assert_eq!(parsed.hex(), digest);
+        assert_eq!(event.artifacts[0], parsed.to_string());
         assert_eq!(event.data["repo_key"], json!(REPO_KEY));
     }
 }
