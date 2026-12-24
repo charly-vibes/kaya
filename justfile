@@ -110,7 +110,6 @@ ci: test lint docs validate spec-lint spec-validate impact-gate standard-gate
 # they are fixed. Runs here and via the lefthook pre-push chain.
 standard-gate:
     ddl gates standard
-	@echo "✅ CI pipeline passed"
 
 # Full impact pass: gate the committed change against origin/main
 impact-gate:
