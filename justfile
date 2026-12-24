@@ -102,7 +102,14 @@ spec-validate:
 # === CI ===
 
 # Full CI pipeline — the same command ci.yml runs
-ci: test lint docs validate spec-lint spec-validate impact-gate
+ci: test lint docs validate spec-lint spec-validate impact-gate standard-gate
+	@echo "✅ CI pipeline passed"
+
+# Fleet standard gate (fleet rollout DDL-3jm9): enrolled in `ddl gates standard`.
+# Accepted gaps live in .ddl/standard.toml with an expiry; delete them as
+# they are fixed. Runs here and via the lefthook pre-push chain.
+standard-gate:
+    ddl gates standard
 	@echo "✅ CI pipeline passed"
 
 # Full impact pass: gate the committed change against origin/main
