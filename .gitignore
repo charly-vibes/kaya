@@ -37,3 +37,5 @@
 
 # tool data dirs (managed by `ddl init --gates`)
 
+.dont/
+.vampiro/
