@@ -8,11 +8,6 @@ reason = "pre-existing gaps at enrollment (fleet rollout DDL-3jm9)"
 until = "2027-01-31"
 
 [[accept]]
-check = "ddl.repo.readme-frontdoor"
-reason = "pre-existing gaps at enrollment (fleet rollout DDL-3jm9)"
-until = "2027-01-31"
-
-[[accept]]
 check = "ddl.repo.root-clean"
 reason = "pre-existing gaps at enrollment (fleet rollout DDL-3jm9)"
 until = "2027-01-31"
