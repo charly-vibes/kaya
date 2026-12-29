@@ -73,6 +73,17 @@ pub(crate) struct CaptureArgs {
     pub(crate) project: String,
 }
 
+/// Language selection for `kaya review`.
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+enum ReviewLanguage {
+    /// Detect the language from the document's stopwords (default)
+    Auto,
+    /// Force the English profile
+    En,
+    /// Force the Spanish profile
+    Es,
+}
+
 #[derive(Debug, Subcommand)]
 enum Command {
     /// Create the research ledger if it does not exist
@@ -84,6 +95,9 @@ enum Command {
         /// Path of the document to review
         #[arg(value_name = "DOCUMENT")]
         document: PathBuf,
+        /// Language: `auto` detects from stopwords; `en`/`es` force a profile
+        #[arg(long, value_enum, default_value_t = ReviewLanguage::Auto)]
+        language: ReviewLanguage,
     },
     /// Capture observations from a source adapter into the ledger
     Import {
@@ -399,7 +413,7 @@ fn main() -> ExitCode {
     let outcome = match cli.command {
         Command::Init => commands::status::cmd_init(),
         Command::Status => commands::status::cmd_status(),
-        Command::Review { document } => commands::review::cmd_review(&document),
+        Command::Review { document, language } => commands::review::cmd_review(&document, language),
         Command::Explain { name } => explain::run(name.as_deref()),
         Command::Doctor { fix } => {
             return match commands::doctor::cmd_doctor(fix) {

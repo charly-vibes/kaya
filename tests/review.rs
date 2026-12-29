@@ -49,6 +49,9 @@ fn review_ranks_a_clear_document() -> Result<(), Box<dyn std::error::Error>> {
     /// ARI = 4.71*(61/13) + 0.5*(13/3) - 21.43 = 2.84 -> 3
     assert_eq!(data["grade"], json!(3));
     assert_eq!(data["rank"], json!("clear"));
+    /// Stopword hits ("es", "una", "son") resolve `es` under default `auto`
+    /// detection.
+    assert_eq!(data["language"], json!("es"));
     /// Every sentence is < 14 words, so none is ever flagged.
     assert_eq!(data["hard_sentences"], json!(0));
     assert_eq!(data["very_hard_sentences"], json!(0));
@@ -91,6 +94,116 @@ fn review_flags_hard_and_very_hard_sentences() -> Result<(), Box<dyn std::error:
     /// The 10-word letter-heavy sentence stays unflagged; exactly one of each tier.
     assert_eq!(data["hard_sentences"], json!(1));
     assert_eq!(data["very_hard_sentences"], json!(1));
+    /// No stopword hits in either set, so the documented tie default resolves
+    /// English.
+    assert_eq!(data["language"], json!("en"));
+
+    Ok(())
+}
+
+#[test]
+fn explicit_language_overrides_detection() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let doc = dir.path().join("doc.md");
+    fs::write(
+        &doc,
+        "Hola mundo. Esto es una prueba simple. Son diez palabras justas aqui dentro.",
+    )?;
+
+    /// Explicit `--language en` wins; detection is not consulted even though
+    /// the stopword evidence points at Spanish.
+    let output = kaya(&dir)
+        .arg("review")
+        .arg("doc.md")
+        .arg("--language")
+        .arg("en")
+        .output()?;
+    assert!(
+        output.status.success(),
+        "review failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let envelope = parse_envelope(&output);
+    assert_success_envelope(&envelope);
+    let data = &envelope["data"];
+    assert_eq!(data["language"], json!("en"));
+    /// Metrics are unchanged by the language selection.
+    assert_eq!(data["words"], json!(13));
+    assert_eq!(data["grade"], json!(3));
+    assert_eq!(data["rank"], json!("clear"));
+
+    /// English-heavy document forced through `--language es`: the explicit
+    /// selection is echoed back verbatim.
+    fs::write(
+        &doc,
+        "The cat is black and the dog is loyal. This house is big and it is new.",
+    )?;
+    let output = kaya(&dir)
+        .arg("review")
+        .arg("doc.md")
+        .arg("--language")
+        .arg("es")
+        .output()?;
+    assert!(
+        output.status.success(),
+        "review failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let envelope = parse_envelope(&output);
+    assert_success_envelope(&envelope);
+    assert_eq!(envelope["data"]["language"], json!("es"));
+
+    Ok(())
+}
+
+#[test]
+fn envelope_mirrors_report_fields() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let doc = dir.path().join("doc.md");
+    fs::write(
+        &doc,
+        "Hola mundo. Esto es una prueba simple. Son diez palabras justas aqui dentro.",
+    )?;
+
+    let output = kaya(&dir).arg("review").arg("doc.md").output()?;
+    assert!(
+        output.status.success(),
+        "review failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let envelope = parse_envelope(&output);
+    assert_success_envelope(&envelope);
+    assert_eq!(envelope["envelope_kind"], json!("review"));
+
+    /// The envelope's data object mirrors exactly the report's fields: the
+    /// language field completes the mirror, with nothing extra and nothing
+    /// missing.
+    let expected: std::collections::BTreeSet<String> = [
+        "document",
+        "letters",
+        "words",
+        "sentences",
+        "reading_time_seconds",
+        "grade",
+        "rank",
+        "hard_sentences",
+        "very_hard_sentences",
+        "language",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    let actual: std::collections::BTreeSet<String> = envelope["data"]
+        .as_object()
+        .expect("review data is an object")
+        .keys()
+        .cloned()
+        .collect();
+    assert_eq!(actual, expected);
+    assert_eq!(envelope["data"]["document"], json!("doc.md"));
 
     Ok(())
 }
@@ -126,6 +239,7 @@ fn review_ignores_markdown_code_and_links() -> Result<(), Box<dyn std::error::Er
     assert_eq!(data["grade"], json!(0));
     assert_eq!(data["rank"], json!("clear"));
     assert_eq!(data["reading_time_seconds"], json!(2)); // ceil(6/250*60)
+    assert_eq!(data["language"], json!("en"));
 
     Ok(())
 }

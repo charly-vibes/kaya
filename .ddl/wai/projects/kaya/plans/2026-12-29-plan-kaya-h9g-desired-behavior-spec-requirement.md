@@ -1,0 +1,5 @@
+---
+tags: [pipeline-run:tdd-ro5u-2026-12-29-kaya-h9g-kaya-review-cli-wrapper, pipeline-step:plan]
+---
+
+PLAN kaya-h9g: desired behavior = spec requirements Language resolution (explicit always wins, auto detects on stripped prose) + The review report shape envelope mirror (nine fields + document, nothing else) + Labeled failures (missing-document, document-io, exit 1). Out of scope: analysis logic in wrapper (already core-side), wasm recipe (kaya-c09), docs/bindings (task 4.x). Tests first (tests/review.rs reconciliation, existing 4 tests kept not weakened): existing tests gain language-field asserts; new review_carries_resolved_language (es-heavy doc, default auto -> language es in envelope); new explicit_language_overrides_detection (es-heavy doc with --language en -> language en, no detection); new envelope_mirrors_report_fields (data key set == nine report fields + document, nothing else). Narrow: cargo test --test review. Full: cargo test (root suite), clippy workspace -D warnings, just ci. Files: tests/review.rs, src/main.rs, src/commands/review.rs, Cargo.toml. Commit: work commit then beads close with sha.

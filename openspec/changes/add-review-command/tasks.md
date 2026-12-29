@@ -26,21 +26,21 @@ kaya-h9g (CLI/wrapper), kaya-c09 (wasm gate), kaya-5q5 (bindings/PR).
       `spanish_accents_document`, detection on
       `stopword_contrasted_documents` + override on
       `spanish_document_forced_en`, refusal on `foreign_language_code`.
-- [ ] 1.3 `tests/review.rs` reconciled to the spec: envelope carries
+- [x] 1.3 `tests/review.rs` reconciled to the spec: envelope carries
       `language`; `--language en` overrides detection; absence refuses
       `missing-document` (exit 1, path named). `cargo test --test review`
       fails for the missing wiring, not setup breakage.
 
 ## 2. Green — wire the wrapper (kaya-ac3)
 
-- [ ] 2.1 `Cargo.toml`: workspace table + `kaya-review` path dependency.
-- [ ] 2.2 `Review { document, language }` clap variant in `src/main.rs`
+- [x] 2.1 `Cargo.toml`: workspace table + `kaya-review` path dependency.
+- [x] 2.2 `Review { document, language }` clap variant in `src/main.rs`
       (value enum `auto|en|es`, default auto) with its dispatch arm;
       module line in `src/commands/mod.rs`.
-- [ ] 2.3 `src/commands/review.rs` reduced to the wrapper: file read
+- [x] 2.3 `src/commands/review.rs` reduced to the wrapper: file read
       (`missing-document` / `document-io`), core call, envelope mapping —
       no analysis logic left behind.
-- [ ] 2.4 Crate tests, `cargo test --test review`, then the full suite
+- [x] 2.4 Crate tests, `cargo test --test review`, then the full suite
       (`cargo test`) green and regression-clean.
 
 ## 3. Wasm gate (kaya-ac3)

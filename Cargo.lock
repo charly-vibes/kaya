@@ -642,6 +642,7 @@ dependencies = [
  "clap",
  "genesis-vibes",
  "hegeltest",
+ "kaya-review",
  "serde",
  "serde_json",
  "sha2",
