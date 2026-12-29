@@ -1,0 +1,11 @@
+[package]
+name = "kaya-review"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+description = "Standalone text-review capability: deterministic readability metrics over markdown/text prose, wasm-portable"
+
+[lib]
+name = "kaya_review"
+path = "src/lib.rs"

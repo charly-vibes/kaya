@@ -24,6 +24,7 @@ exclude = [
     ".kaya",
     ".wai",
     ".whisper",
+    "crates",
     "book",
     "book.toml",
     "docs",
@@ -39,6 +40,9 @@ exclude = [
     "CLAUDE.md",
     "RELEASING.md",
 ]
+
+[workspace]
+members = ["crates/kaya-review"]
 
 [lib]
 name = "kaya"
