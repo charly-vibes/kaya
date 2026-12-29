@@ -27,6 +27,7 @@ copies each capability into this book, and `just docs` runs it before
 - [kaya.promotion](specs/kaya-promotion.md)
 - [kaya.verification](specs/kaya-verification.md)
 - [kaya.adapters](specs/kaya-adapters.md)
+- [kaya.review](specs/kaya-review.md)
 
 `kaya-adapters` is deployed: its capability spec lives at
 `openspec/specs/kaya-adapters/spec.md` (formalized from
