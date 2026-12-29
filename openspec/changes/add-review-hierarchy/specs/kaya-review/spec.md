@@ -269,9 +269,11 @@ told, written`. The finding names the be-verb token.
 
 #### Scenario: Adjacent and one-apart passives fire
 
-- **WHEN** a sentence contains `was taken` and `was hastily taken`
-- **THEN** passive-voice findings name `was` for both, and none exists
-  for `was a heated debate`
+- **WHEN** a sentence contains `was taken` (adjacent) and `was hastily
+  taken` (one word apart) and `was not yet finished` (two words apart)
+- **THEN** passive-voice findings name `was` for the first two and none
+  exists for the third — the window is one and two tokens away, not
+  three
 
 ### Requirement: Findings and suggestions coordinates
 

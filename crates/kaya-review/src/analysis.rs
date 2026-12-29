@@ -86,7 +86,27 @@ pub fn review(text: &str, language: Language) -> ReviewReport {
     let prose = strip_markdown(text);
     let words = prose.split_whitespace().count() as u64;
     let letters = prose.chars().filter(|c: &char| c.is_alphanumeric()).count() as u64;
-    let paragraph_reports = crate::hierarchy::paragraphs(&prose);
+    let (mut paragraph_reports, paragraph_texts) = crate::hierarchy::paragraphs_with_texts(&prose);
+    let findings = crate::checks::check_paragraphs(&paragraph_texts);
+    // Back-fill each sentence's flat finding indices, appended in flat
+    // order (spec: Findings and suggestions coordinates).
+    let mut by_sentence: Vec<Vec<Vec<usize>>> = paragraph_reports
+        .iter()
+        .map(|p| vec![Vec::new(); p.sentence_reports.len()])
+        .collect();
+    for (idx, f) in findings.iter().enumerate() {
+        if let Some(slot) = by_sentence
+            .get_mut(f.paragraph_index as usize)
+            .and_then(|par| par.get_mut(f.sentence_index as usize))
+        {
+            slot.push(idx);
+        }
+    }
+    for (p, par) in paragraph_reports.iter_mut().enumerate() {
+        for (s, sr) in par.sentence_reports.iter_mut().enumerate() {
+            sr.findings = std::mem::take(&mut by_sentence[p][s]);
+        }
+    }
     let frags = split_sentences(&prose);
     let grade = ari(letters as f64, words as f64, frags.len() as f64);
     // Shipped whole-prose semantics for the nine fields (the pass-to-pass
@@ -108,7 +128,7 @@ pub fn review(text: &str, language: Language) -> ReviewReport {
         very_hard_sentences,
         language,
         paragraphs: paragraph_reports,
-        findings: Vec::new(),
+        findings,
         suggestions: Vec::new(),
     }
 }

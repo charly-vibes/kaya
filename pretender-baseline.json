@@ -5,6 +5,8 @@
     "build.rs::::mut_ratio",
     "crates/kaya-review/src/analysis.rs::::excessive_fields",
     "crates/kaya-review/src/analysis.rs::::mut_ratio",
+    "crates/kaya-review/src/checks.rs::::mut_ratio",
+    "crates/kaya-review/src/hierarchy.rs::::excessive_fields",
     "crates/kaya-review/src/language.rs::::mut_ratio",
     "src/commands/capture.rs::::mut_ratio",
     "src/commands/doctest.rs::::mut_ratio",

@@ -23,7 +23,9 @@ use crate::analysis::{Rank, ari, rank};
 /// counts, `grade` at sentences=1, the band over that grade, the tier
 /// `flagged` (none | hard | very_hard), the pre-clamp `raw` score, and
 /// `clamped` (true when the raw score was negative and the grade clamped
-/// to 0).
+/// to 0), and `findings` — the flat finding indices belonging to this
+/// sentence (appended in flat order, spec: Findings and suggestions
+/// coordinates).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SentenceReport {
     /// Paragraph-local 0-based sentence index.
@@ -44,6 +46,9 @@ pub struct SentenceReport {
     pub clamped: bool,
     /// The formula's own inputs and their dominance.
     pub drivers: Drivers,
+    /// The flat finding indices belonging to this sentence (appended in
+    /// flat order, spec: Findings and suggestions coordinates).
+    pub findings: Vec<usize>,
 }
 
 /// Per-sentence difficulty tier behind the shipped 14-word guard:
@@ -122,12 +127,35 @@ pub struct ParagraphReport {
 /// grades are level-local (`ari(letters, words, sentences)` over the
 /// paragraph's own counts).
 pub fn paragraphs(prose: &str) -> Vec<ParagraphReport> {
+    paragraphs_with_texts(prose).0
+}
+
+/// The single-pass paragraph build: paragraph reports plus the matching
+/// paragraph texts, both indexed the same way (review needs both; the
+/// coordinates of every finding refer to these indices).
+pub fn paragraphs_with_texts(prose: &str) -> (Vec<ParagraphReport>, Vec<String>) {
     let mut reports = Vec::new();
+    let mut texts = Vec::new();
+    for block in blank_line_paragraphs(prose) {
+        texts.push(block.clone());
+        push_paragraph(&block, &mut reports);
+    }
+    (reports, texts)
+}
+
+/// The shared paragraph-splitting rule: a line empty after trimming ends
+/// a paragraph; consecutive blanks collapse. Blocks that hold no sentence
+/// fragment (a terminator-only block like `...`, a collapsed fence with no
+/// prose) contribute nothing — every produced block IS a paragraph, so
+/// report indices and text indices agree by construction.
+fn blank_line_paragraphs(prose: &str) -> Vec<String> {
+    let mut blocks = Vec::new();
     let mut block = String::new();
     for line in prose.lines() {
         if line.trim().is_empty() {
-            push_paragraph(&block, &mut reports);
-            block.clear();
+            if !block.is_empty() {
+                blocks.push(std::mem::take(&mut block));
+            }
         } else {
             if !block.is_empty() {
                 block.push('\n');
@@ -135,18 +163,27 @@ pub fn paragraphs(prose: &str) -> Vec<ParagraphReport> {
             block.push_str(line);
         }
     }
-    push_paragraph(&block, &mut reports);
-    reports
+    if !block.is_empty() {
+        blocks.push(block);
+    }
+    blocks.retain(|block| !crate::analysis::split_sentences(block).is_empty());
+    blocks
 }
 
-/// Grade and report one accumulated paragraph block, if it holds any
-/// sentence fragments; an empty block (a collapsed fence at the end,
-/// consecutive blanks) contributes nothing.
+/// Split the prose into blank-line-delimited paragraph texts.
+///
+/// The SAME splitting rule as `paragraphs` (kaya-6wz GREEN factors the
+/// loop there so both share it): a line empty after trimming ends a
+/// paragraph, consecutive blanks collapse, and the text between them is
+/// the paragraph's raw text.
+pub fn paragraph_texts(prose: &str) -> Vec<String> {
+    blank_line_paragraphs(prose)
+}
+/// Grade and report one paragraph block (always sentence-bearing —
+/// `blank_line_paragraphs` filtered the rest).
 fn push_paragraph(block: &str, reports: &mut Vec<ParagraphReport>) {
+    // Blocks from `blank_line_paragraphs` always hold sentence fragments.
     let frags = crate::analysis::split_sentences(block);
-    if frags.is_empty() {
-        return;
-    }
     let sentence_reports: Vec<SentenceReport> = frags
         .iter()
         .enumerate()
@@ -215,6 +252,7 @@ pub fn sentence_report(index: u64, sentence: &str) -> SentenceReport {
         raw,
         clamped: raw < 0.0,
         drivers: drivers(letters as f64, words as f64),
+        findings: Vec::new(),
     }
 }
 
