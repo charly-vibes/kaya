@@ -5,6 +5,9 @@ in `.espectacular`. The worktree holds a single-language draft (red
 `tests/review.rs`, analysis helpers in `src/commands/review.rs`) — task 1
 reconciles it against the approved spec, including the crate split.
 
+Tickets: kaya-23t (perfiles de lenguaje), kaya-ju5 (núcleo de análisis),
+kaya-h9g (CLI/wrapper), kaya-c09 (wasm gate), kaya-5q5 (bindings/PR).
+
 ## 1. Red — the crate and its failing tests (kaya-ac3)
 
 - [ ] 1.1 Create the `kaya-review` crate (workspace member, lib only,

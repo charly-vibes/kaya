@@ -3,6 +3,9 @@
 Red→green per check; applies after `add-review-command` archives (needs
 the crate, profiles, extraction, and binding infrastructure).
 
+Tickets: kaya-vfh (flags + higiene), kaya-7g3 (serial-comma),
+kaya-xz4 (misuse-lookup), kaya-0ek (bindings/PR).
+
 ## 1. Red — failing tests first
 
 - [ ] 1.1 Crate unit tests: `repeated-punctuation` (identical run flags,
