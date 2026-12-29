@@ -1,6 +1,6 @@
 tool_version = "0.12.3"
 
-id = "the-envelope-mirrors-the-extended-report-fields"
+id = "the-envelope-mirrors-the-report-fields"
 description = "CLI flags pin the 14-key data object: document, the nine shipped names, paragraphs, findings, suggestions, divergence"
 archetype = "PF"
 status = "active"

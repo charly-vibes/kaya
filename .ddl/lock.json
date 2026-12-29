@@ -1,0 +1,20 @@
+{
+  "entries": {
+    "podras": {
+      "tool": "podras",
+      "version": "0.5.1",
+      "artifact_url": "https://github.com/charly-vibes/podras/releases/download/v0.5.1/podras_0.5.1_linux_amd64.tar.gz",
+      "sha256": "63680f30d3ac7e224446eafcff0483e7986bae02e0e37679a0d3a20855dcdc36",
+      "recorded_epoch_day": 20802,
+      "contract_sha256": null
+    },
+    "kaya": {
+      "tool": "kaya",
+      "version": "0.4.2",
+      "artifact_url": "https://github.com/charly-vibes/kaya/releases/download/v0.4.2/kaya_0.4.2_linux_amd64.tar.gz",
+      "sha256": "8a5970a9fe1b9ee68f821061138bc4992a9638ccfcd740842a59b1b05caf9356",
+      "recorded_epoch_day": 20802,
+      "contract_sha256": null
+    }
+  }
+}
