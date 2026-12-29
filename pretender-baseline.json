@@ -24,6 +24,8 @@
     "src/verification/facts.rs::::mut_ratio",
     "tests/cli_pipeline.rs::::file_lines",
     "tests/common/mod.rs::::mut_ratio",
+    "tests/review.rs::::mock_count",
+    "tests/review.rs::::unwraps",
     "tests/publications/common.rs::::mut_ratio"
   ]
 }

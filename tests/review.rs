@@ -178,9 +178,13 @@ fn envelope_mirrors_report_fields() -> Result<(), Box<dyn std::error::Error>> {
     assert_success_envelope(&envelope);
     assert_eq!(envelope["envelope_kind"], json!("review"));
 
-    /// The envelope's data object mirrors exactly the report's fields: the
-    /// language field completes the mirror, with nothing extra and nothing
-    /// missing.
+    /// The envelope's data object mirrors exactly the report's fields, with
+    /// nothing extra and nothing missing.
+    ///
+    /// Re-pinned by kaya-bpa (openspec MODIFIED requirement "The review
+    /// report shape"): the data object grows from the ten shipped keys to
+    /// exactly fourteen — the ten plus `paragraphs`, `findings`,
+    /// `suggestions` and `divergence`.
     let expected: std::collections::BTreeSet<String> = [
         "document",
         "letters",
@@ -192,6 +196,10 @@ fn envelope_mirrors_report_fields() -> Result<(), Box<dyn std::error::Error>> {
         "hard_sentences",
         "very_hard_sentences",
         "language",
+        "paragraphs",
+        "findings",
+        "suggestions",
+        "divergence",
     ]
     .into_iter()
     .map(String::from)
@@ -204,6 +212,247 @@ fn envelope_mirrors_report_fields() -> Result<(), Box<dyn std::error::Error>> {
         .collect();
     assert_eq!(actual, expected);
     assert_eq!(envelope["data"]["document"], json!("doc.md"));
+
+    Ok(())
+}
+
+/// The extended envelope mirrors the hierarchy on both a single-paragraph
+/// document and a multi-paragraph one, with exactly the fourteen keys
+/// kaya-bpa's MODIFIED "The review report shape" requirement pins: the ten
+/// shipped keys plus `paragraphs`, `findings`, `suggestions` and
+/// `divergence`.
+#[test]
+fn envelope_mirrors_extended_fields() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let doc = dir.path().join("doc.md");
+    fs::write(
+        &doc,
+        "Hola mundo. Esto es una prueba simple. Son diez palabras justas aqui dentro.",
+    )?;
+
+    let output = kaya(&dir).arg("review").arg("doc.md").output()?;
+    assert!(
+        output.status.success(),
+        "review failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let envelope = parse_envelope(&output);
+    assert_success_envelope(&envelope);
+    assert_eq!(envelope["envelope_kind"], json!("review"));
+
+    let expected: std::collections::BTreeSet<String> = [
+        "document",
+        "letters",
+        "words",
+        "sentences",
+        "reading_time_seconds",
+        "grade",
+        "rank",
+        "hard_sentences",
+        "very_hard_sentences",
+        "language",
+        "paragraphs",
+        "findings",
+        "suggestions",
+        "divergence",
+    ]
+    .into_iter()
+    .map(String::from)
+    .collect();
+    let actual: std::collections::BTreeSet<String> = envelope["data"]
+        .as_object()
+        .expect("review data is an object")
+        .keys()
+        .cloned()
+        .collect();
+    assert_eq!(actual, expected, "single-paragraph document's data keys");
+
+    /// The nine shipped values are unchanged by the extension.
+    let data = &envelope["data"];
+    assert_eq!(data["document"], json!("doc.md"));
+    assert_eq!(data["letters"], json!(61));
+    assert_eq!(data["words"], json!(13));
+    assert_eq!(data["sentences"], json!(3));
+    assert_eq!(data["reading_time_seconds"], json!(4));
+    assert_eq!(data["grade"], json!(3));
+    assert_eq!(data["rank"], json!("clear"));
+    assert_eq!(data["hard_sentences"], json!(0));
+    assert_eq!(data["very_hard_sentences"], json!(0));
+    assert_eq!(data["language"], json!("es"));
+
+    /// A two-paragraph document mirrors the same exact key set.
+    fs::write(
+        &doc,
+        "potent robust candid vivid, potent robust candid vivid.\n\nWe couldn't move quickly.",
+    )?;
+    let output = kaya(&dir).arg("review").arg("doc.md").output()?;
+    assert!(
+        output.status.success(),
+        "review failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let envelope = parse_envelope(&output);
+    assert_success_envelope(&envelope);
+    assert_eq!(envelope["envelope_kind"], json!("review"));
+    let actual: std::collections::BTreeSet<String> = envelope["data"]
+        .as_object()
+        .expect("review data is an object")
+        .keys()
+        .cloned()
+        .collect();
+    assert_eq!(actual, expected, "two-paragraph document's data keys");
+
+    Ok(())
+}
+
+/// The hierarchy fields carry the deterministic shapes kaya-bpa's MODIFIED
+/// requirement pins: paragraph reports, sentence reports with drivers and
+/// finding references, findings with full coordinates, suggestions with
+/// measured effect, and the divergence note.
+///
+/// Fixture: paragraph 0 is one 8-word sentence grading 10 (hard) whose
+/// dominant driver is `letters_per_word` — it yields the split suggestion
+/// after the comma gap and one simplify-word per distinct 5+ letter word;
+/// paragraph 1 ("We couldn't move quickly.") grades 4 and carries the
+/// negative-indirect and adverb findings. The document grades 7 (moderate),
+/// so the document-vs-paragraph band disagreement is reported.
+#[test]
+fn hierarchy_fields_carry_deterministic_shapes() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let doc = dir.path().join("doc.md");
+    fs::write(
+        &doc,
+        "potent robust candid vivid, potent robust candid vivid.\n\nWe couldn't move quickly.",
+    )?;
+
+    let output = kaya(&dir).arg("review").arg("doc.md").output()?;
+    assert!(
+        output.status.success(),
+        "review failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let envelope = parse_envelope(&output);
+    assert_success_envelope(&envelope);
+    let data = &envelope["data"];
+
+    let paragraphs = data["paragraphs"]
+        .as_array()
+        .expect("paragraphs is an array");
+    assert_eq!(paragraphs.len(), 2);
+    assert_eq!(paragraphs[1]["grade"], json!(4));
+
+    /// Paragraph 1's sentence is letter-dense relative to its length: the
+    /// letters-per-word term (4.71 * 5 = 23.55) dominates the
+    /// words-per-sentence term (0.5 * 4 = 2).
+    let sentence = &paragraphs[1]["sentence_reports"][0];
+    assert_eq!(sentence["drivers"]["dominant"], json!("letters_per_word"));
+
+    /// The sentence report carries its full field set at the CLI boundary
+    /// (RO5U EDGE-001: a wrapper typo in these keys would pass .any()).
+    let sentence_keys: std::collections::BTreeSet<&str> = sentence
+        .as_object()
+        .expect("sentence report is an object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        sentence_keys,
+        [
+            "index", "words", "letters", "grade", "rank", "flagged", "raw", "clamped", "drivers",
+            "findings",
+        ]
+        .into_iter()
+        .collect()
+    );
+    assert_eq!(sentence["flagged"], json!("none"));
+    assert_eq!(sentence["clamped"], json!(false));
+    /// Both check hits on this sentence (negative-indirect, adverb) are
+    /// the first two flat findings; the back-reference resolves to them.
+    assert_eq!(sentence["findings"], json!([0, 1]));
+    let findings = data["findings"].as_array().expect("findings is an array");
+    assert_eq!(findings[0]["check"], json!("negative-indirect"));
+    assert_eq!(findings[1]["check"], json!("adverb"));
+    assert!(
+        findings
+            .iter()
+            .any(|f| f["check"] == json!("negative-indirect") && f["word"] == json!("couldn't")),
+        "findings include the negative-indirect hit on `couldn't`: {findings:?}"
+    );
+    assert!(
+        findings.iter().any(|f| f["check"] == json!("adverb")
+            && f["word"] == json!("quickly")
+            && f["word_index"] == json!(3)),
+        "findings include the adverb hit on `quickly` at word_index 3: {findings:?}"
+    );
+
+    let suggestions = data["suggestions"]
+        .as_array()
+        .expect("suggestions is an array");
+    /// Suggestions order by paragraph, then sentence, then kind
+    /// ("simplify-word" < "split-sentence" lexicographically): the
+    /// split-sentence is the LAST suggestion of paragraph 0 (RO5U
+    /// EDGE-001 ordering pin at the CLI boundary).
+    assert_eq!(
+        suggestions.last().expect("suggestions is non-empty")["kind"],
+        json!("split-sentence")
+    );
+    assert!(
+        suggestions
+            .iter()
+            .take(suggestions.len() - 1)
+            .all(|s| s["kind"] == json!("simplify-word")),
+        "every non-final suggestion is a simplify-word: {suggestions:?}"
+    );
+    assert!(
+        suggestions
+            .iter()
+            .any(|s| s["kind"] == json!("split-sentence")
+                && s["after_word"] == json!(4)
+                && s["to_left"] == json!("moderate")
+                && s["to_right"] == json!("moderate")),
+        "suggestions include the split after the comma gap: {suggestions:?}"
+    );
+    assert!(
+        suggestions
+            .iter()
+            .any(|s| s["kind"] == json!("simplify-word")
+                && s["word"] == json!("potent")
+                && s["letters"] == json!(6)),
+        "suggestions include the simplify-word hit on `potent`: {suggestions:?}"
+    );
+
+    /// The document grades 7 (moderate) while paragraph 0 grades 10 (hard),
+    /// so the divergence note reports the disagreement as a fact.
+    assert_eq!(
+        data["divergence"],
+        json!({
+            "document_grade": 7,
+            "paragraph_indices": [0],
+            "paragraph_grades": [10],
+        })
+    );
+
+    /// Every sentence report's `findings` is an array of flat indices that
+    /// resolve into the findings list.
+    let findings_len = findings.len();
+    for paragraph in paragraphs {
+        for sentence in paragraph["sentence_reports"]
+            .as_array()
+            .expect("sentence_reports is an array")
+        {
+            let refs = sentence["findings"]
+                .as_array()
+                .expect("sentence findings is an array");
+            assert!(
+                refs.iter()
+                    .all(|r| r.is_u64() && r.as_u64().unwrap() < findings_len as u64),
+                "sentence findings are in-range flat indices: {refs:?} into {findings_len}"
+            );
+        }
+    }
 
     Ok(())
 }
