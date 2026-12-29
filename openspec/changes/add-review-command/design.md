@@ -32,7 +32,10 @@ the approved spec.
 
 - The nine lexical checks (adverbs, passive voice, qualifiers,
   intensifiers, weak-verb use, fillers, hidden actions, negative/indirect,
-  complex words) — a future delta if wanted.
+  complex words) — a future delta if wanted. The style-book review
+  (Strunk, Gordon) filed the punctuation-hygiene and misuse-lookup subset
+  as the follow-up change `add-style-checks`; the nine-check battery
+  stays its own.
 - ACCESSIBLE/TECHNICAL threshold profiles; only NORMAL ships now.
 - Fix/suggestion generation of any kind.
 - Ledger events: review records nothing into `.kaya/ledger.jsonl`.
