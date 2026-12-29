@@ -1,0 +1,5 @@
+---
+tags: [pipeline-run:tdd-ro5u-2026-12-29-kaya-6wz-checks-battery, pipeline-step:green]
+---
+
+DESIGN kaya-6wz (green realization): checks.rs — single token stream per sentence (split_whitespace with index), trimmed lowercased keys for matching while findings carry the original-case trimmed token; nine rule scanners append (paragraph, sentence, word, kind) tuples then one sort by (paragraph asc, sentence asc, word asc, check as_str lexicographic — declaration-order-proof); filler = adjacent-pair scan naming the first token; passive = be-token with lookahead window j in (i, i+2] matching ed-suffix or the 35-word irregular participle set, one finding per be-verb; syllables = maximal aeiouy runs minus silent-e (len>2, final e after consonant), min 1, >=4 fires. hierarchy.rs — splitting factored into private blank_line_paragraphs shared by paragraphs + paragraph_texts; SentenceReport.findings: Vec<usize> back-filled in review() via by_sentence index grid walked against flat findings (collapsed and_then per clippy). analysis.rs — review wires findings = check_paragraphs(&paragraph_texts(&prose)); shipped count paths untouched.
