@@ -56,14 +56,35 @@ the approved spec.
   (for detection) and future lexical-check hooks, never a different
   formula. English and Spanish ship; French et al. are one variant +
   one profile entry + tests away.
-- **Detection is stopword scoring with a documented default**: lowercase
-  the document's words, count hits in each profile's stopword set, pick
-  the higher scorer; ties and signal-less documents default to English.
-  Deterministic, allocation-cheap, no dependency on scripting heuristics
-  or unicode ranges that misclassify accented English. Explicit
-  `--language en|es` always overrides. Alternative (no detection,
-  explicit only) rejected: "works in English and Spanish" should not
-  demand configuration for the common case.
+- **Detection is stopword scoring with a documented default**: on the
+  stripped prose, tokens are trimmed of non-alphanumeric edges and
+  Unicode-lowercased, matched exactly against each profile's stopword
+  set; the higher hit count wins; equal scores — including zero hits in
+  both sets — resolve to English. Deterministic, allocation-cheap, no
+  dependency on scripting heuristics or unicode ranges that misclassify
+  accented English. Explicit `--language en|es` always overrides.
+  Alternative (no detection, explicit only) rejected: "works in English
+  and Spanish" should not demand configuration for the common case.
+- **The stopword sets are enumerated in the spec, disjoint, ~20 words**:
+  detection outcomes are contract-visible, so the sets cannot live only
+  in code — a stateless implementer must reproduce the same resolution.
+  Disjointness keeps every hit a signal (a word in two sets would count
+  for both and shift ties); Spanish `a` and English `a` are the
+  collisions that rule removes. Growing a set is then a spec delta, not
+  a silent data change.
+- **`words` are whitespace-delimited tokens with attached punctuation**:
+  `mundo.` is one word, `state-of-the-art` is one word. This matches the
+  mapped engine's observed counting and the drafted red tests; trimming
+  punctuation per token would change every metric for zero benefit.
+- **`round` is half-away-from-zero** (Rust's `f64::round`, what the
+  journal's `round()` mapped to): the tie rule is contract-visible at
+  e.g. raw 10.5 — half-even would grade 10 where away-from-zero grades
+  11 — so the spec names it rather than assuming C's `lrint`.
+- **Consecutive terminators collapse** (`.`, `...`, `!?` all act as one
+  break): the empty-fragment rule from the mapped engine's segmenter.
+  Decimals (`3.14`) and abbreviations (`Dr.`) still split — a recorded
+  limitation, honest about the MVP rather than smuggling in an
+  abbreviation dictionary.
 - **Letters are `char::is_alphanumeric()`**, not ASCII `\w`: the corpus is
   Spanish-first, so `á é í ó ú ñ` must count as letters; ASCII word
   classes would misgrade accented prose. Digits count as letters, matching
@@ -100,12 +121,19 @@ the approved spec.
   `strip_markdown`.
 - **UTF-8 only**: a non-UTF-8 document refuses with `document-io` rather
   than lossy-decoding. Binary review is out of scope.
-- **Stopword sets are small and hand-curated** (~20 words per shipped
-  language): detection only needs a dominant-language signal, not
-  linguistic completeness. Growing a set is a data change inside the
-  profile, invisible to the contract.
+- **Stopword sets are small, hand-curated, and spec-pinned** (~20 words
+  per shipped language, disjoint): detection only needs a
+  dominant-language signal, not linguistic completeness. Growing a set
+  is a data change inside the profile — and a spec delta, because the
+  sets are contract.
 - **The report gains a `language` field**: an additive envelope change;
   nothing else in the output shape moves.
+- **Amnesia-test hardening (spec review 2026-12-29)**: the spec now pins
+  the words definition, the round tie rule, the detection procedure and
+  its exact stopword sets, named fixtures for the exact-metrics
+  scenarios, ReviewReport's field list, profile codes, and the
+  document-io exit code — a stateless implementer no longer guesses
+  anything the envelope exposes.
 
 ## Open Questions
 

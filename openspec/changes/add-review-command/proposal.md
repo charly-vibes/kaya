@@ -74,9 +74,9 @@ no network, no ledger, one JSON envelope (ticket kaya-ac3).
 
 ## Impact
 
-- Specs: `kaya-review` ADDED (one capability, six requirements). No
-  existing capability is MODIFIED — review reads no ledger, projects
-  nothing, and renders nothing.
+- Specs: `kaya-review` ADDED (one capability, ten requirements and
+  eighteen scenarios). No existing capability is MODIFIED — review reads
+  no ledger, projects nothing, and renders nothing.
 - Code: new workspace crate `kaya-review/` (lib only, zero dependencies);
   `Cargo.toml` gains the workspace table and the path dependency;
   `src/commands/review.rs` (new wrapper), `src/commands/mod.rs` (one
