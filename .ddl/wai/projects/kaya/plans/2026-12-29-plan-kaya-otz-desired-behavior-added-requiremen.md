@@ -1,0 +1,5 @@
+---
+tags: [pipeline-run:tdd-ro5u-2026-12-29-kaya-otz-hierarchy-core, pipeline-step:plan]
+---
+
+PLAN kaya-otz: desired behavior = ADDED requirements Paragraph hierarchy with pure rollups / Sentence detail fields / Formula drivers (+ MODIFIED report shape's paragraphs field). Out of scope: check findings + suggestions (kaya-6wz/d7b placeholders), CLI mapping (kaya-bpa), divergence note (kaya-d7b). Tests first (crates/kaya-review/tests/kaya_review_hierarchy.rs): counts_roll_up_exactly (3-para rollups), paragraph_grades_are_level_local (30w vs 3w paragraphs), collapsed_fence_ends_paragraph, paragraph_report_carries_fields, shipped_metrics_unchanged (13-word es doc), drivers_report_inputs_and_clamp (44-letter sentence raw 29.42; negative clamp; zero-words). Narrow: cargo test -p kaya-review. Full: cargo test, clippy workspace -D warnings, just lint && just test. Files: crates/kaya-review/src/{hierarchy.rs,findings.rs,analysis.rs,lib.rs}, crates/kaya-review/tests/kaya_review_hierarchy.rs. Commit: work commit then beads close with sha.

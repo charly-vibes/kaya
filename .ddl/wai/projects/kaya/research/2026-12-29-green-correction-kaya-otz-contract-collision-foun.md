@@ -1,0 +1,5 @@
+---
+tags: [pipeline-run:tdd-ro5u-2026-12-29-kaya-otz-hierarchy-core, pipeline-step:green]
+---
+
+GREEN-CORRECTION kaya-otz: contract collision found by shipped suite (tests/kaya_review_analysis.rs headings_emphasis_tables_and_html_count_as_prose: 3 blocks, no terminators, shipped pins sentences==1; my rollup made it 3). Resolution: the shipped nine-field semantics are the pass-to-pass contract and WIN — document counts revert to whole-prose split/flagged_sentences; the rollup invariant is scoped in the spec+design: sums hold whenever every fragment terminates within its paragraph; unterminated paragraphs keep the shipped count with the split visible at paragraph level. Spec delta + design amended with the ruling; paragraphs stay per-block (meaningful). Re-verified: hierarchy 6/6, analysis 6/6, language 5, portability 1, review 6, clippy -D warnings clean, fmt clean. Consequence for later tickets: kaya-6wz/d7b must NOT re-derive document counts from paragraph sums; divergence note (kaya-d7b) compares document GRADE (whole-prose) against paragraph grades only — grade divergence is the reportable fact, never count divergence.
