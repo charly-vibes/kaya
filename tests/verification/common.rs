@@ -53,21 +53,21 @@ pub(crate) struct Fixture {
 }
 
 impl Fixture {
-    pub(crate) fn new() -> Self {
-        let dir = tempfile::tempdir().expect("temp workspace");
+    pub(crate) fn new() -> Result<Self, Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
         let root = dir.path();
 
-        init_repository(root);
-        create_record(root);
+        init_repository(root)?;
+        create_record(root)?;
 
-        git(root, &["add", "--all"]);
+        git(root, &["add", "--all"])?;
         git(
             root,
             &["commit", "--quiet", "--message", "record the model seed"],
-        );
+        )?;
 
-        compile_projection(root, false);
-        git(root, &["add", "--all"]);
+        compile_projection(root, false)?;
+        git(root, &["add", "--all"])?;
         git(
             root,
             &[
@@ -76,8 +76,8 @@ impl Fixture {
                 "--message",
                 "commit the compiled record",
             ],
-        );
-        Self { dir }
+        )?;
+        Ok(Self { dir })
     }
 
     /// A first-commit record: the only commit predates the record, and the
@@ -87,76 +87,84 @@ impl Fixture {
     /// `build --allow-uncommitted` compiles the projections while the ledger
     /// has no committed history; staging the whole tree afterwards is the
     /// first record a commit would create.
-    pub(crate) fn staged_first_commit() -> Self {
-        let dir = tempfile::tempdir().expect("temp workspace");
+    pub(crate) fn staged_first_commit() -> Result<Self, Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
         let root = dir.path();
 
-        init_repository(root);
+        init_repository(root)?;
         fs::write(
             root.join("README.md"),
             "# a repository before its research record\n",
-        )
-        .expect("write the pre-record commit's file");
-        git(root, &["add", "--", "README.md"]);
+        )?;
+        git(root, &["add", "--", "README.md"])?;
         git(
             root,
             &["commit", "--quiet", "--message", "open the repository"],
-        );
+        )?;
 
-        create_record(root);
-        compile_projection(root, true);
-        git(root, &["add", "--all"]);
-        Self { dir }
+        create_record(root)?;
+        compile_projection(root, true)?;
+        git(root, &["add", "--all"])?;
+        Ok(Self { dir })
     }
 
     pub(crate) fn root(&self) -> &Path {
         self.dir.path()
     }
 
-    pub(crate) fn output(&self, args: &[&str]) -> Output {
+    pub(crate) fn output(&self, args: &[&str]) -> Result<Output, Box<dyn std::error::Error>> {
         self.output_in(self.root(), args)
     }
 
-    pub(crate) fn output_in(&self, cwd: &Path, args: &[&str]) -> Output {
-        let mut command = AssertCommand::cargo_bin("kaya").expect("kaya binary is built");
+    pub(crate) fn output_in(
+        &self,
+        cwd: &Path,
+        args: &[&str],
+    ) -> Result<Output, Box<dyn std::error::Error>> {
+        let mut command = AssertCommand::cargo_bin("kaya")?;
         command.current_dir(cwd).args(args);
-        command.output().expect("kaya runs")
+        Ok(command.output()?)
     }
 }
 
 /// A git repository with a fixed identity and no user configuration.
-pub(crate) fn init_repository(root: &Path) {
-    git(root, &["init", "--quiet"]);
-    git(root, &["config", "user.name", "kaya verification"]);
+pub(crate) fn init_repository(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    git(root, &["init", "--quiet"])?;
+    git(root, &["config", "user.name", "kaya verification"])?;
     git(
         root,
         &["config", "user.email", "verification@example.invalid"],
-    );
+    )?;
+    Ok(())
 }
 
 /// Create the ledger and import the committed model seed, leaving every byte
 /// uncommitted for the caller to stage.
-pub(crate) fn create_record(root: &Path) {
-    run_ok(root, &["init"]);
+pub(crate) fn create_record(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    run_ok(root, &["init"])?;
     let seed = manifest_dir().join(SEED);
-    let seed = seed.to_str().expect("the seed path is UTF-8");
-    run_ok(root, &["import", "model", "--file", seed]);
+    let seed = seed.to_str().ok_or("the seed path is UTF-8")?;
+    run_ok(root, &["import", "model", "--file", seed])?;
+    Ok(())
 }
 
 /// Seed the authored index, then compile and publish the projections.
 ///
 /// `allow_uncommitted` compiles a ledger git cannot verify against `HEAD`,
 /// which is exactly the first-commit fixture's state.
-pub(crate) fn compile_projection(root: &Path, allow_uncommitted: bool) {
-    seed_authored_index(root);
+pub(crate) fn compile_projection(
+    root: &Path,
+    allow_uncommitted: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    seed_authored_index(root)?;
     let mut build = vec!["build"];
     if allow_uncommitted {
         build.push("--allow-uncommitted");
     }
-    run_ok(root, &build);
-    run_ok(root, &["publish"]);
+    run_ok(root, &build)?;
+    run_ok(root, &["publish"])?;
 
-    let index = fs::read_to_string(root.join(INDEX)).expect("build writes the research index");
+    let index = fs::read_to_string(root.join(INDEX))?;
     assert!(
         index.contains(INDEX_BEGIN),
         "the fixture index carries the managed research map block: {index}"
@@ -165,6 +173,7 @@ pub(crate) fn compile_projection(root: &Path, allow_uncommitted: bool) {
         index.contains(FOREIGN_BLOCK) && index.contains(AUTHORED_PROSE),
         "the projection preserves the seeded authored and foreign bytes: {index}"
     );
+    Ok(())
 }
 
 pub(crate) fn manifest_dir() -> PathBuf {
@@ -172,10 +181,10 @@ pub(crate) fn manifest_dir() -> PathBuf {
 }
 
 /// Run the built binary, requiring exit 0 and an ok envelope.
-pub(crate) fn run_ok(workspace: &Path, args: &[&str]) -> Value {
-    let mut command = AssertCommand::cargo_bin("kaya").expect("kaya binary is built");
+pub(crate) fn run_ok(workspace: &Path, args: &[&str]) -> Result<Value, Box<dyn std::error::Error>> {
+    let mut command = AssertCommand::cargo_bin("kaya")?;
     command.current_dir(workspace).args(args);
-    let output = command.output().expect("kaya runs");
+    let output = command.output()?;
     assert!(
         output.status.success(),
         "kaya {args:?} exited with {:?}: {}",
@@ -188,7 +197,7 @@ pub(crate) fn run_ok(workspace: &Path, args: &[&str]) -> Value {
         json!(true),
         "kaya {args:?} returned an error envelope: {envelope}"
     );
-    envelope
+    Ok(envelope)
 }
 
 /// A git command with a deterministic identity, dates, and no user config.
@@ -212,74 +221,86 @@ pub(crate) fn git_command(workspace: &Path) -> Command {
 }
 
 /// Run one git command and capture its output without requiring success.
-pub(crate) fn git_output(workspace: &Path, args: &[&str]) -> Output {
-    git_command(workspace)
-        .args(args)
-        .output()
-        .expect("git runs")
+pub(crate) fn git_output(
+    workspace: &Path,
+    args: &[&str],
+) -> Result<Output, Box<dyn std::error::Error>> {
+    Ok(git_command(workspace).args(args).output()?)
 }
 
 /// Run one git command with `input` on stdin, capturing its output.
-pub(crate) fn git_with_stdin(workspace: &Path, args: &[&str], input: &[u8]) -> Output {
+pub(crate) fn git_with_stdin(
+    workspace: &Path,
+    args: &[&str],
+    input: &[u8],
+) -> Result<Output, Box<dyn std::error::Error>> {
     let mut child = git_command(workspace)
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .spawn()
-        .expect("git runs");
+        .spawn()?;
     child
         .stdin
         .take()
-        .expect("git stdin is piped")
-        .write_all(input)
-        .expect("write git stdin");
-    child.wait_with_output().expect("git finishes")
+        .ok_or("git stdin is piped")?
+        .write_all(input)?;
+    Ok(child.wait_with_output()?)
 }
 
 /// One deterministic commit: fixed identity, fixed dates, no user config.
-pub(crate) fn git(workspace: &Path, args: &[&str]) {
-    let output = git_output(workspace, args);
+pub(crate) fn git(workspace: &Path, args: &[&str]) -> Result<(), Box<dyn std::error::Error>> {
+    let output = git_output(workspace, args)?;
     assert!(
         output.status.success(),
         "git {args:?} failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
+    Ok(())
 }
 
 /// The bytes one git command writes to stdout, requiring exit 0.
-pub(crate) fn git_stdout(workspace: &Path, args: &[&str]) -> Vec<u8> {
-    let output = git_output(workspace, args);
+pub(crate) fn git_stdout(
+    workspace: &Path,
+    args: &[&str],
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let output = git_output(workspace, args)?;
     assert!(
         output.status.success(),
         "git {args:?} failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    output.stdout
+    Ok(output.stdout)
 }
 
 /// The commit `HEAD` names.
-pub(crate) fn head_sha(workspace: &Path) -> String {
-    String::from_utf8(git_stdout(workspace, &["rev-parse", "HEAD"]))
-        .expect("the commit sha is UTF-8")
-        .trim()
-        .to_owned()
+pub(crate) fn head_sha(workspace: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    Ok(
+        String::from_utf8(git_stdout(workspace, &["rev-parse", "HEAD"])?)?
+            .trim()
+            .to_owned(),
+    )
 }
 
 /// Commit the staged tree stamped with explicit author and committer dates, so
 /// a fixture can put a later author date on an earlier log entry.
-pub(crate) fn commit_dated(workspace: &Path, message: &str, author: &str, committer: &str) {
+pub(crate) fn commit_dated(
+    workspace: &Path,
+    message: &str,
+    author: &str,
+    committer: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     let output = git_command(workspace)
         .args(["commit", "--quiet", "--message", message])
         .env("GIT_AUTHOR_DATE", author)
         .env("GIT_COMMITTER_DATE", committer)
-        .output()
-        .expect("git runs");
+        .output()?;
     assert!(
         output.status.success(),
         "git commit {message:?} failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
+    Ok(())
 }
 
 // The helpers below live in the fleet-shared `tests/common` module, included

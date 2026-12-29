@@ -63,7 +63,7 @@ impl Fixture {
     /// A committed record: the model seed is committed before `build`, and the
     /// compiled research and publication trees are committed afterwards.
     pub(crate) fn new() -> Self {
-        let dir = tempfile::tempdir().expect("temp workspace");
+        let dir = tempfile::tempdir().unwrap_or_else(|error| panic!("temp workspace: {error}"));
         let root = dir.path();
 
         init_repository(root);
@@ -94,9 +94,12 @@ impl Fixture {
     }
 
     pub(crate) fn output(&self, args: &[&str]) -> Output {
-        let mut command = AssertCommand::cargo_bin("kaya").expect("kaya binary is built");
+        let mut command = AssertCommand::cargo_bin("kaya")
+            .unwrap_or_else(|error| panic!("kaya binary is built: {error}"));
         command.current_dir(self.root()).args(args);
-        command.output().expect("kaya runs")
+        command
+            .output()
+            .unwrap_or_else(|error| panic!("kaya runs: {error}"))
     }
 }
 
@@ -111,7 +114,9 @@ pub(crate) fn init_repository(root: &Path) {
 pub(crate) fn create_record(root: &Path) {
     run_ok(root, &["init"]);
     let seed = manifest_dir().join(SEED);
-    let seed = seed.to_str().expect("the seed path is UTF-8");
+    let seed = seed
+        .to_str()
+        .unwrap_or_else(|| panic!("the seed path is UTF-8"));
     run_ok(root, &["import", "model", "--file", seed]);
 }
 
@@ -121,7 +126,8 @@ pub(crate) fn compile_projection(root: &Path) {
     run_ok(root, &["build"]);
     run_ok(root, &["publish"]);
 
-    let index = fs::read_to_string(root.join(INDEX)).expect("build writes the research index");
+    let index = fs::read_to_string(root.join(INDEX))
+        .unwrap_or_else(|error| panic!("build writes the research index: {error}"));
     assert!(
         index.contains(INDEX_BEGIN),
         "the fixture index carries the managed research map block: {index}"
@@ -139,8 +145,11 @@ pub(crate) fn manifest_dir() -> PathBuf {
 /// Seed the research index with authored prose and a foreign managed block.
 pub(crate) fn seed_authored_index(root: &Path) {
     let path = root.join(INDEX);
-    fs::create_dir_all(path.parent().expect("the index has a parent"))
-        .expect("create the research directory");
+    fs::create_dir_all(
+        path.parent()
+            .unwrap_or_else(|| panic!("the index has a parent")),
+    )
+    .unwrap_or_else(|error| panic!("create the research directory: {error}"));
     let mut document = String::from("# Research index\n\n");
     document.push_str(FOREIGN_BLOCK);
     document.push('\n');
@@ -150,14 +159,18 @@ pub(crate) fn seed_authored_index(root: &Path) {
     document.push('\n');
     document.push_str(AUTHORED_END);
     document.push('\n');
-    fs::write(&path, document).expect("seed the authored research index");
+    fs::write(&path, document)
+        .unwrap_or_else(|error| panic!("seed the authored research index: {error}"));
 }
 
 /// Run the built binary, requiring exit 0 and an ok envelope.
 pub(crate) fn run_ok(workspace: &Path, args: &[&str]) -> Value {
-    let mut command = AssertCommand::cargo_bin("kaya").expect("kaya binary is built");
+    let mut command = AssertCommand::cargo_bin("kaya")
+        .unwrap_or_else(|error| panic!("kaya binary is built: {error}"));
     command.current_dir(workspace).args(args);
-    let output = command.output().expect("kaya runs");
+    let output = command
+        .output()
+        .unwrap_or_else(|error| panic!("kaya runs: {error}"));
     assert!(
         output.status.success(),
         "kaya {args:?} exited with {:?}: {}",
@@ -198,7 +211,7 @@ pub(crate) fn git(workspace: &Path, args: &[&str]) {
     let output = git_command(workspace)
         .args(args)
         .output()
-        .expect("git runs");
+        .unwrap_or_else(|error| panic!("git runs: {error}"));
     assert!(
         output.status.success(),
         "git {args:?} failed: {}",
@@ -260,7 +273,8 @@ pub(crate) fn assert_error(envelope: &Value, label_prefix: &str) -> (String, Str
 }
 
 pub(crate) fn read_document(root: &Path) -> String {
-    fs::read_to_string(root.join(INDEX)).expect("the research index is readable")
+    fs::read_to_string(root.join(INDEX))
+        .unwrap_or_else(|error| panic!("the research index is readable: {error}"))
 }
 
 /// Cite `ids` from the fixture's authored block with one marker line.
@@ -275,7 +289,8 @@ pub(crate) fn cite(root: &Path, ids: &[String]) {
     let cited = format!("{AUTHORED_PROSE}\n{marker}");
     let updated = document.replacen(AUTHORED_PROSE, &cited, 1);
     assert_ne!(updated, document, "the authored prose carries the marker");
-    fs::write(root.join(INDEX), updated).expect("cite the evidence from authored prose");
+    fs::write(root.join(INDEX), updated)
+        .unwrap_or_else(|error| panic!("cite the evidence from authored prose: {error}"));
 }
 
 /// Put `marker` in the document header, outside every authored block.
@@ -295,7 +310,8 @@ pub(crate) fn insert_uncategorized_marker(root: &Path, marker: &str) {
         placed < authored,
         "the marker sits outside the authored block: {updated}"
     );
-    fs::write(root.join(INDEX), updated).expect("write the uncategorized marker");
+    fs::write(root.join(INDEX), updated)
+        .unwrap_or_else(|error| panic!("write the uncategorized marker: {error}"));
 }
 
 /// The authored bytes of the research index, markers included.
@@ -314,7 +330,8 @@ pub(crate) fn authored_bytes(root: &Path) -> Vec<u8> {
 
 /// Every event the worktree ledger records, in file order.
 pub(crate) fn ledger_events(root: &Path) -> Vec<Value> {
-    let text = fs::read_to_string(root.join(LEDGER)).expect("the ledger is readable");
+    let text = fs::read_to_string(root.join(LEDGER))
+        .unwrap_or_else(|error| panic!("the ledger is readable: {error}"));
     text.lines()
         .map(|line| {
             serde_json::from_str(line)
@@ -327,25 +344,26 @@ pub(crate) fn ledger_events(root: &Path) -> Vec<Value> {
 pub(crate) fn last_ledger_event(root: &Path) -> Value {
     ledger_events(root)
         .pop()
-        .expect("the ledger records at least one event")
+        .unwrap_or_else(|| panic!("the ledger records at least one event"))
 }
 
 /// The exact bytes of the worktree ledger.
 pub(crate) fn ledger_bytes(root: &Path) -> Vec<u8> {
-    fs::read(root.join(LEDGER)).expect("the ledger is readable")
+    fs::read(root.join(LEDGER)).unwrap_or_else(|error| panic!("the ledger is readable: {error}"))
 }
 
 /// Append one event as a newline-terminated ledger line.
 pub(crate) fn append_event(root: &Path, event: &Value) {
-    let mut line = serde_json::to_string(event).expect("the event serializes to one JSON line");
+    let mut line = serde_json::to_string(event)
+        .unwrap_or_else(|error| panic!("the event serializes to one JSON line: {error}"));
     line.push('\n');
     let mut ledger = fs::OpenOptions::new()
         .append(true)
         .open(root.join(LEDGER))
-        .expect("the ledger is appended to, never rewritten");
+        .unwrap_or_else(|error| panic!("the ledger is appended to, never rewritten: {error}"));
     ledger
         .write_all(line.as_bytes())
-        .expect("append the event line");
+        .unwrap_or_else(|error| panic!("append the event line: {error}"));
 }
 
 /// A valid observation that supersedes nothing: a newly created Finding.
@@ -423,7 +441,9 @@ pub(crate) fn collect_documents(root: &Path, dir: &Path, snapshot: &mut BTreeMap
     for entry in entries {
         let entry = entry.unwrap_or_else(|err| panic!("read an entry of {}: {err}", dir.display()));
         let path = entry.path();
-        let file_type = entry.file_type().expect("tree entry type");
+        let file_type = entry
+            .file_type()
+            .unwrap_or_else(|error| panic!("tree entry type: {error}"));
         if file_type.is_dir() {
             collect_documents(root, &path, snapshot);
         } else if file_type.is_file() {
@@ -431,7 +451,7 @@ pub(crate) fn collect_documents(root: &Path, dir: &Path, snapshot: &mut BTreeMap
                 fs::read(&path).unwrap_or_else(|err| panic!("read {}: {err}", path.display()));
             let relative = path
                 .strip_prefix(root)
-                .expect("path below the fixture root")
+                .unwrap_or_else(|error| panic!("path below the fixture root: {error}"))
                 .to_path_buf();
             snapshot.insert(relative, format!("{:x}", Sha256::digest(&bytes)));
         }
@@ -444,7 +464,7 @@ pub(crate) fn record_citing_first_event(fixture: &Fixture) -> String {
     let root = fixture.root();
     let cited = ledger_events(root)[0]["id"]
         .as_str()
-        .expect("the first seed event carries an id")
+        .unwrap_or_else(|| panic!("the first seed event carries an id"))
         .to_owned();
     cite(root, std::slice::from_ref(&cited));
     run_ok(root, &["build"]);

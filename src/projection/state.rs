@@ -202,27 +202,33 @@ mod tests {
     }
 
     #[test]
-    fn load_store_roundtrip() {
-        let dir = tempfile::tempdir().unwrap();
+    fn load_store_roundtrip() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
         let path = dir.path().join("build-state.json");
         let state = sample("digest-1");
-        state.store(&path).unwrap();
+        state.store(&path)?;
         assert_eq!(BuildState::load(&path), Some(state));
+
+        Ok(())
     }
 
     #[test]
-    fn missing_file_loads_as_none() {
-        let dir = tempfile::tempdir().unwrap();
+    fn missing_file_loads_as_none() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
         let path = dir.path().join("absent").join("build-state.json");
         assert_eq!(BuildState::load(&path), None);
+
+        Ok(())
     }
 
     #[test]
-    fn corrupt_file_loads_as_none() {
-        let dir = tempfile::tempdir().unwrap();
+    fn corrupt_file_loads_as_none() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
         let path = dir.path().join("build-state.json");
-        fs::write(&path, b"not json").unwrap();
+        fs::write(&path, b"not json")?;
         assert_eq!(BuildState::load(&path), None);
+
+        Ok(())
     }
 
     #[test]
@@ -234,26 +240,29 @@ mod tests {
     }
 
     #[test]
-    fn fingerprint_covers_absence_and_bytes() {
-        let dir = tempfile::tempdir().unwrap();
+    fn fingerprint_covers_absence_and_bytes() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
         let path = dir.path().join("doc.md");
         let single = vec![("doc.md".to_owned(), path.clone())];
         let absent = fingerprint(&single);
-        fs::write(&path, b"bytes").unwrap();
+        fs::write(&path, b"bytes")?;
         assert_ne!(fingerprint(&single), absent);
         assert_eq!(fingerprint(&single), fingerprint(&single));
+
+        Ok(())
     }
 
     #[test]
-    fn fingerprint_distinguishes_unreadable_from_absent() {
-        let dir = tempfile::tempdir().unwrap();
+    fn fingerprint_distinguishes_unreadable_from_absent() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let dir = tempfile::tempdir()?;
         let path = dir.path().join("locked.md");
         let single = vec![("locked.md".to_owned(), path.clone())];
         let absent = fingerprint(&single);
-        fs::write(&path, b"bytes").unwrap();
+        fs::write(&path, b"bytes")?;
         let present = fingerprint(&single);
         assert_ne!(absent, present);
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o000))?;
         let unreadable = fingerprint(&single);
         let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o644));
         // Root ignores permission bits; the fold distinction is only
@@ -262,25 +271,28 @@ mod tests {
             assert_ne!(unreadable, absent, "unreadable must not fold as deleted");
             assert_ne!(unreadable, present, "unreadable must not fold as content");
         }
+
+        Ok(())
     }
 
     #[test]
-    fn store_leaves_no_temp_sibling() {
-        let dir = tempfile::tempdir().unwrap();
+    fn store_leaves_no_temp_sibling() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
         let path = dir.path().join("build-state.json");
-        sample("digest-1").store(&path).unwrap();
-        let siblings: Vec<_> = fs::read_dir(dir.path())
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
+        sample("digest-1").store(&path)?;
+        let siblings: Vec<_> = fs::read_dir(dir.path())?
+            .map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned()))
+            .collect::<Result<Vec<_>, _>>()?;
         assert_eq!(siblings, vec!["build-state.json".to_owned()]);
+
+        Ok(())
     }
 
     #[test]
-    fn skippable_requires_matching_fingerprint() {
-        let dir = tempfile::tempdir().unwrap();
+    fn skippable_requires_matching_fingerprint() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
         let path = dir.path().join("doc.md");
-        fs::write(&path, b"bytes").unwrap();
+        fs::write(&path, b"bytes")?;
         let paths = vec![("doc.md".to_owned(), path.clone())];
         let mut state = sample("digest-1");
         record(
@@ -294,8 +306,10 @@ mod tests {
             &[],
         );
         assert!(state.skippable("doc.md", &paths).is_some());
-        fs::write(&path, b"changed").unwrap();
+        fs::write(&path, b"changed")?;
         assert!(state.skippable("doc.md", &paths).is_none());
         assert!(state.skippable("other.md", &paths).is_none());
+
+        Ok(())
     }
 }

@@ -38,6 +38,8 @@ use tempfile::TempDir;
 
 use kaya::event::parse_line;
 
+type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
+
 const LEDGER: &str = ".kaya/ledger.jsonl";
 
 /// Fixed 3-event `model.*` seed: one Question, one Hypothesis, one
@@ -92,7 +94,10 @@ const CELLS: [(Mutation, Profile); 10] = [
 #[hegel::test]
 fn status_build_envelope_parity(_tc: TestCase) {
     for &(mutation, profile) in &CELLS {
-        let (accepts, build_digest) = run_cell(mutation, profile);
+        let (accepts, build_digest) = match run_cell(mutation, profile) {
+            Ok(result) => result,
+            Err(error) => panic!("cell {mutation:?} × {profile:?} failed: {error}"),
+        };
         assert_eq!(
             build_digest.is_null(),
             !accepts,
@@ -101,28 +106,28 @@ fn status_build_envelope_parity(_tc: TestCase) {
     }
 }
 
-fn run_cell(mutation: Mutation, profile: Profile) -> (bool, serde_json::Value) {
-    let ws = tempfile::tempdir().expect("workspace tempdir");
-    let out = tempfile::tempdir().expect("build --out tempdir");
+fn run_cell(mutation: Mutation, profile: Profile) -> TestResult<(bool, serde_json::Value)> {
+    let ws = tempfile::tempdir()?;
+    let out = tempfile::tempdir()?;
     let ledger_path = ws.path().join(LEDGER);
 
-    seed_workspace(&ws, profile);
+    seed_workspace(&ws, profile)?;
 
-    let bytes_before = fs::read(&ledger_path).expect("seeded ledger reads");
+    let bytes_before = fs::read(&ledger_path)?;
 
-    let bytes = apply_mutation(&bytes_before, mutation);
+    let bytes = apply_mutation(&bytes_before, mutation)?;
 
     // `AppendValidEvent` under the committed profile re-commits so the
     // growth extends HEAD on a line boundary; committed HEAD bytes are
     // tracked for the classifier.
     let committed: Option<Vec<u8>> = match (mutation, profile) {
         (Mutation::AppendValidEvent, Profile::Committed) => {
-            fs::write(&ledger_path, &bytes).expect("appended ledger writes");
-            git(&ws, &["add", LEDGER]);
+            fs::write(&ledger_path, &bytes)?;
+            git(&ws, &["add", LEDGER])?;
             git(
                 &ws,
                 &["commit", "--quiet", "--message", "append valid event"],
-            );
+            )?;
             Some(bytes.clone())
         }
         (_, Profile::Committed) => Some(bytes_before.clone()),
@@ -134,21 +139,18 @@ fn run_cell(mutation: Mutation, profile: Profile) -> (bool, serde_json::Value) {
         (mutation, profile),
         (Mutation::AppendValidEvent, Profile::Committed)
     ) {
-        fs::write(&ledger_path, &bytes).expect("mutated ledger writes");
+        fs::write(&ledger_path, &bytes)?;
     }
 
     // The listing baseline is taken here, after all setup (seed, mutation,
     // committed-profile git bookkeeping): everything between this point and
     // the checks is kaya's responsibility, nothing else's.
-    let listing_before = listing(ws.path());
+    let listing_before = listing(ws.path())?;
 
     // ---- oracle 1 (part 1) + oracle 3: `kaya status` --------------------
-    let status_output = kaya(&ws)
-        .args(["status"])
-        .output()
-        .expect("kaya status runs");
-    let status = envelope(&status_output, "status");
-    assert_immutable(&ws, &listing_before, &ledger_path, &bytes, "after status");
+    let status_output = kaya(&ws).args(["status"]).output()?;
+    let status = envelope(&status_output, "status")?;
+    assert_immutable(&ws, &listing_before, &ledger_path, &bytes, "after status")?;
 
     // ---- oracle 1 (part 2) + oracle 3: `kaya build` ---------------------
     let mut build_command = kaya(&ws);
@@ -156,9 +158,9 @@ fn run_cell(mutation: Mutation, profile: Profile) -> (bool, serde_json::Value) {
     if profile == Profile::Untracked {
         build_command.arg("--allow-uncommitted");
     }
-    let build_output = build_command.output().expect("kaya build runs");
-    let build = envelope(&build_output, "build");
-    assert_immutable(&ws, &listing_before, &ledger_path, &bytes, "after build");
+    let build_output = build_command.output()?;
+    let build = envelope(&build_output, "build")?;
+    assert_immutable(&ws, &listing_before, &ledger_path, &bytes, "after build")?;
 
     // ---- oracle 2: classifier agreement ---------------------------------
     let accepts = build_accepts(&bytes, committed.as_deref());
@@ -197,31 +199,27 @@ fn run_cell(mutation: Mutation, profile: Profile) -> (bool, serde_json::Value) {
             "cell {mutation:?} × {profile:?}: refusal must carry a non-empty error.label"
         );
     }
-    (accepts, build["data"]["ledger_digest"].clone())
+    Ok((accepts, build["data"]["ledger_digest"].clone()))
 }
 
 // ---- seeding ------------------------------------------------------------
 
 /// `kaya init` + fixed 3-event seed via `kaya import model --file`, plus the
 /// profile's git state. Never touches the developer worktree.
-fn seed_workspace(ws: &TempDir, profile: Profile) {
+fn seed_workspace(ws: &TempDir, profile: Profile) -> TestResult<()> {
     let seed = ws.path().join("seed.jsonl");
-    fs::write(&seed, seed_bytes()).expect("seed file writes");
+    fs::write(&seed, seed_bytes())?;
 
-    let init_envelope = envelope(
-        &kaya(ws).args(["init"]).output().expect("kaya init runs"),
-        "init",
-    );
+    let init_envelope = envelope(&kaya(ws).args(["init"]).output()?, "init")?;
     assert_eq!(init_envelope["ok"], json!(true), "kaya init must succeed");
 
     let import_envelope = envelope(
         &kaya(ws)
             .args(["import", "model", "--file"])
             .arg(&seed)
-            .output()
-            .expect("kaya import model runs"),
+            .output()?,
         "import",
-    );
+    )?;
     assert_eq!(
         import_envelope["ok"],
         json!(true),
@@ -234,10 +232,11 @@ fn seed_workspace(ws: &TempDir, profile: Profile) {
     );
 
     if profile == Profile::Committed {
-        git(ws, &["init", "--quiet"]);
-        git(ws, &["add", LEDGER]);
-        git(ws, &["commit", "--quiet", "--message", "record ledger"]);
+        git(ws, &["init", "--quiet"])?;
+        git(ws, &["add", LEDGER])?;
+        git(ws, &["commit", "--quiet", "--message", "record ledger"])?;
     }
+    Ok(())
 }
 
 fn seed_bytes() -> Vec<u8> {
@@ -267,7 +266,7 @@ fn kaya(dir: &TempDir) -> Command {
 
 /// Git inside the machine's own tempdir repo, with pinned identity so the
 /// commit never depends on ambient or global config.
-fn git(dir: &TempDir, args: &[&str]) {
+fn git(dir: &TempDir, args: &[&str]) -> TestResult<()> {
     let output = StdCommand::new("git")
         .arg("-c")
         .arg("user.name=kaya-parity-test")
@@ -280,20 +279,20 @@ fn git(dir: &TempDir, args: &[&str]) {
         .env_remove("GIT_INDEX_FILE")
         .args(args)
         .current_dir(dir.path())
-        .output()
-        .expect("git runs");
+        .output()?;
     assert!(
         output.status.success(),
         "git {args:?} failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
+    Ok(())
 }
 
 // ---- mutations -----------------------------------------------------------
 
 /// Apply one atomic byte-level mutation to the seeded ledger bytes. Each
 /// cell starts from the same fixed seed, so every mutation is deterministic.
-fn apply_mutation(bytes: &[u8], mutation: Mutation) -> Vec<u8> {
+fn apply_mutation(bytes: &[u8], mutation: Mutation) -> TestResult<Vec<u8>> {
     let mut bytes = bytes.to_vec();
     match mutation {
         Mutation::AppendValidEvent => {
@@ -305,7 +304,7 @@ fn apply_mutation(bytes: &[u8], mutation: Mutation) -> Vec<u8> {
             let first_end = bytes
                 .iter()
                 .position(|byte| *byte == b'\n')
-                .expect("seed ends its first line");
+                .ok_or("seed ends its first line")?;
             let first = bytes[..=first_end].to_vec();
             bytes.extend_from_slice(&first);
         }
@@ -315,7 +314,7 @@ fn apply_mutation(bytes: &[u8], mutation: Mutation) -> Vec<u8> {
             // newline: flipping keeps the JSON recognizable but changes the
             // key; deleting a byte may leave a still-valid record — the
             // classifier decides.
-            let anchor = last_line_anchor(&bytes);
+            let anchor = last_line_anchor(&bytes)?;
             if mutation == Mutation::CorruptLastLine {
                 bytes[anchor] ^= 0x01; // flip one byte inside the final line
             } else {
@@ -329,18 +328,18 @@ fn apply_mutation(bytes: &[u8], mutation: Mutation) -> Vec<u8> {
             bytes.truncate(bytes.len() - k);
         }
     }
-    bytes
+    Ok(bytes)
 }
 
 /// Byte offset, within `bytes`, of the `p` in the last `"provenance"` key —
 /// by construction inside the final event line (every canonical line carries
 /// exactly one; arms that append lines do so before this search runs).
-fn last_line_anchor(bytes: &[u8]) -> usize {
+fn last_line_anchor(bytes: &[u8]) -> TestResult<usize> {
     let needle = b"\"provenance\"";
-    bytes
+    Ok(bytes
         .windows(needle.len())
         .rposition(|window| window == needle)
-        .expect("a provenance key exists in the final line")
+        .ok_or("a provenance key exists in the final line")?)
 }
 
 // ---- classifier -----------------------------------------------------------
@@ -396,8 +395,8 @@ fn assert_immutable(
     ledger_path: &Path,
     bytes: &[u8],
     when: &str,
-) {
-    let after = fs::read(ledger_path).expect("ledger still readable");
+) -> TestResult<()> {
+    let after = fs::read(ledger_path)?;
     assert_eq!(
         &after, bytes,
         "{when}: ledger must still hold exactly the observed bytes"
@@ -407,59 +406,65 @@ fn assert_immutable(
         sha256_hex(bytes),
         "{when}: ledger digest must be unchanged"
     );
-    let listing_after = listing(ws.path());
+    let listing_after = listing(ws.path())?;
     assert_eq!(
         listing_after, *listing_before,
         "{when}: nothing may be written inside the workspace"
     );
+    Ok(())
 }
 
 /// Oracle 3: exactly one pretty-JSON envelope on stdout, and
 /// `exit == 0 ⇔ ok == true` (envelope-exit-code-agreement).
-fn envelope(output: &std::process::Output, command: &str) -> Value {
+fn envelope(output: &std::process::Output, command: &str) -> TestResult<Value> {
     let stdout = &output.stdout;
     assert!(
         stdout.iter().filter(|&&byte| byte == b'\n').count() > 1,
         "{command}: envelope must be pretty-printed (multi-line JSON)"
     );
-    let parsed: Value = serde_json::from_slice(stdout).unwrap_or_else(|err| {
-        panic!(
+    let parsed: Value = serde_json::from_slice(stdout).map_err(|err| {
+        format!(
             "{command}: expected exactly one JSON envelope on stdout ({err}); \
              stderr: {}",
             String::from_utf8_lossy(&output.stderr)
         )
-    });
+    })?;
     assert!(
         parsed.is_object(),
         "{command}: envelope must be one JSON object"
     );
     let ok = parsed["ok"]
         .as_bool()
-        .unwrap_or_else(|| panic!("{command}: envelope carries boolean ok"));
+        .ok_or(format!("{command}: envelope carries boolean ok"))?;
     assert_eq!(
         output.status.code().map(|code| code == 0),
         Some(ok),
         "{command}: exit code must agree with ok (0 ⇔ true)"
     );
-    parsed
+    Ok(parsed)
 }
 
 // ---- helpers --------------------------------------------------------------
 
-fn listing(root: &Path) -> BTreeSet<PathBuf> {
-    fn walk(root: &Path, dir: &Path, out: &mut BTreeSet<PathBuf>) {
-        for entry in fs::read_dir(dir).expect("workspace listing reads") {
-            let entry = entry.expect("workspace entry reads");
+fn listing(root: &Path) -> TestResult<BTreeSet<PathBuf>> {
+    fn walk(root: &Path, dir: &Path, out: &mut BTreeSet<PathBuf>) -> TestResult<()> {
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
             let path = entry.path();
             if path.is_dir() {
-                walk(root, &path, out);
+                walk(root, &path, out)?;
             } else {
-                out.insert(path.strip_prefix(root).expect("relative").to_path_buf());
+                let relative = path
+                    .strip_prefix(root)
+                    .map_err(|e| e.to_string())?
+                    .to_path_buf();
+                out.insert(relative);
             }
         }
+        Ok(())
     }
     let mut out = BTreeSet::new();
-    walk(root, root, &mut out);
+    walk(root, root, &mut out)?;
     // Git's own internals (.git/objects from auto-gc, index.lock transients)
     // are setup bookkeeping, not kaya's writes; the property holds kaya to
     // everything else. The ledger itself is still checked byte-exactly.
@@ -469,7 +474,7 @@ fn listing(root: &Path) -> BTreeSet<PathBuf> {
     // projections, only skip their recomputation. Its deletion degrades to a
     // full deterministic render.
     out.retain(|path| path != Path::new(".kaya/build-state.json"));
-    out
+    Ok(out)
 }
 
 use common::sha256_hex;
@@ -478,77 +483,74 @@ use common::sha256_hex;
 
 /// Run `kaya status` in a workspace and return its `data` object, asserting
 /// the run succeeded.
-fn status_data(ws: &TempDir) -> Value {
-    let envelope = envelope(
-        &kaya(ws)
-            .args(["status"])
-            .output()
-            .expect("kaya status runs"),
-        "status",
-    );
+fn status_data(ws: &TempDir) -> TestResult<Value> {
+    let envelope = envelope(&kaya(ws).args(["status"]).output()?, "status")?;
     assert_eq!(envelope["ok"], json!(true), "status must succeed");
-    envelope["data"].clone()
+    Ok(envelope["data"].clone())
 }
 
 /// A line that is well-formed JSON but not a `kaya.event/v0` record.
 const NOT_AN_EVENT: &str = r#"{"note":"not a kaya event"}"#;
 
 #[test]
-fn status_counts_parsed_events_not_newlines() {
-    let ws = tempfile::tempdir().expect("workspace tempdir");
+fn status_counts_parsed_events_not_newlines() -> TestResult<()> {
+    let ws = tempfile::tempdir()?;
     let ledger_path = ws.path().join(LEDGER);
-    seed_workspace(&ws, Profile::Untracked);
+    seed_workspace(&ws, Profile::Untracked)?;
 
     // One blank line after the terminated seed: three newline scans would
     // call this 4 events; only 3 lines parse as records.
     let mut bytes = seed_bytes();
     bytes.push(b'\n');
-    fs::write(&ledger_path, &bytes).expect("blank line appends");
+    fs::write(&ledger_path, &bytes)?;
 
-    let data = status_data(&ws);
+    let data = status_data(&ws)?;
     assert_eq!(
         data["events"],
         json!(3),
         "blank line must not count as an event"
     );
     assert_eq!(data["blank_lines"], json!(1), "blank line must be counted");
+    Ok(())
 }
 
 #[test]
-fn status_counts_complete_unterminated_final_line() {
-    let ws = tempfile::tempdir().expect("workspace tempdir");
+fn status_counts_complete_unterminated_final_line() -> TestResult<()> {
+    let ws = tempfile::tempdir()?;
     let ledger_path = ws.path().join(LEDGER);
-    seed_workspace(&ws, Profile::Untracked);
+    seed_workspace(&ws, Profile::Untracked)?;
 
     // Complete event line with no trailing newline: the newline count sees
     // 3; the event record exists and must count.
     let mut bytes = seed_bytes();
     bytes.extend_from_slice(APPENDED_LINE.as_bytes());
-    fs::write(&ledger_path, &bytes).expect("unterminated tail writes");
+    fs::write(&ledger_path, &bytes)?;
 
-    let data = status_data(&ws);
+    let data = status_data(&ws)?;
     assert_eq!(data["events"], json!(4), "complete final line must count");
     assert_eq!(
         data["replay_integrity"],
         json!("recovered-truncated-tail"),
         "unterminated tail must still be flagged"
     );
+    Ok(())
 }
 
 #[test]
-fn status_excludes_unparseable_nonempty_lines() {
-    let ws = tempfile::tempdir().expect("workspace tempdir");
+fn status_excludes_unparseable_nonempty_lines() -> TestResult<()> {
+    let ws = tempfile::tempdir()?;
     let ledger_path = ws.path().join(LEDGER);
-    seed_workspace(&ws, Profile::Untracked);
+    seed_workspace(&ws, Profile::Untracked)?;
 
     // Non-empty, valid JSON, but not a kaya.event/v0 record: excluded from
     // the event count, and status stays a non-failing lenient read.
     let mut bytes = seed_bytes();
     bytes.extend_from_slice(NOT_AN_EVENT.as_bytes());
     bytes.push(b'\n');
-    fs::write(&ledger_path, &bytes).expect("unparseable line appends");
+    fs::write(&ledger_path, &bytes)?;
 
-    let data = status_data(&ws);
+    let data = status_data(&ws)?;
     assert_eq!(data["events"], json!(3), "unparseable line must not count");
     assert_eq!(data["blank_lines"], json!(0), "non-empty line is not blank");
+    Ok(())
 }

@@ -9,40 +9,42 @@ mod common;
 
 use common::kaya;
 
-fn init(dir: &TempDir) {
-    let output = kaya(dir).arg("init").output().unwrap();
+type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn init(dir: &TempDir) -> TestResult<()> {
+    let output = kaya(dir).arg("init").output()?;
     assert!(
         output.status.success(),
         "init failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
+    Ok(())
 }
 
-fn envelope(output: &std::process::Output) -> Value {
-    serde_json::from_slice(&output.stdout).unwrap_or_else(|err| {
-        panic!(
+fn envelope(output: &std::process::Output) -> TestResult<Value> {
+    Ok(serde_json::from_slice(&output.stdout).map_err(|err| {
+        format!(
             "expected one JSON envelope on stdout ({err}); stderr: {}",
             String::from_utf8_lossy(&output.stderr)
         )
-    })
+    })?)
 }
 
 #[test]
-fn explain_names_kind_feeder_seed_path_and_dependents() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
+fn explain_names_kind_feeder_seed_path_and_dependents() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    init(&dir)?;
 
     let output = kaya(&dir)
         .arg("explain")
         .arg("technical-reference")
-        .output()
-        .unwrap();
+        .output()?;
     assert!(
         output.status.success(),
         "explain technical-reference failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let env = envelope(&output);
+    let env = envelope(&output)?;
     assert_eq!(env["ok"], json!(true));
     assert_eq!(env["envelope_kind"], json!("explain"));
 
@@ -62,23 +64,23 @@ fn explain_names_kind_feeder_seed_path_and_dependents() {
         json!("spec"),
         "the required attribute is named"
     );
+    let seed = data["seed_example"]
+        .as_str()
+        .ok_or("the kind ships a seed example")?;
     assert!(
-        data["seed_example"].is_string() && !data["seed_example"].as_str().unwrap().is_empty(),
+        data["seed_example"].is_string() && !seed.is_empty(),
         "an unadaptered kind ships a copy-pasteable import model seed line"
     );
     assert!(
-        data["seed_example"]
-            .as_str()
-            .unwrap()
-            .contains("import model"),
+        seed.contains("import model"),
         "the seed example names the ingestion command"
     );
     let backs: Vec<&str> = data["backs"]
         .as_array()
-        .expect("backs is a list")
+        .ok_or("backs is a list")?
         .iter()
-        .map(|v| v.as_str().expect("back names are strings"))
-        .collect();
+        .map(|v| v.as_str().ok_or("back names are strings"))
+        .collect::<Result<Vec<&str>, _>>()?;
     assert!(
         backs.contains(&"how-to") && backs.contains(&"reference"),
         "the admission-table products this kind backs: {backs:?}"
@@ -93,30 +95,31 @@ fn explain_names_kind_feeder_seed_path_and_dependents() {
         json!("unpopulated"),
         "a fresh ledger has no Source(spec) nodes, so the kind is unpopulated"
     );
+    Ok(())
 }
 
 #[test]
-fn explain_without_argument_lists_omissions_with_reasons() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
+fn explain_without_argument_lists_omissions_with_reasons() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    init(&dir)?;
 
-    let output = kaya(&dir).arg("explain").output().unwrap();
+    let output = kaya(&dir).arg("explain").output()?;
     assert!(
         output.status.success(),
         "bare explain failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let env = envelope(&output);
+    let env = envelope(&output)?;
     assert_eq!(env["ok"], json!(true));
     assert_eq!(env["envelope_kind"], json!("explain"));
 
     let omitted = env["data"]["omitted"]
         .as_array()
-        .expect("omitted is a list");
+        .ok_or("omitted is a list")?;
     let names: Vec<&str> = omitted
         .iter()
-        .map(|entry| entry["name"].as_str().expect("omission names are strings"))
-        .collect();
+        .map(|entry| entry["name"].as_str().ok_or("omission names are strings"))
+        .collect::<Result<Vec<&str>, _>>()?;
     assert!(
         names.contains(&"how-to") && !names.contains(&"reference"),
         "how-to stays omitted on the unpopulated technical-reference; reference emits on the \
@@ -133,27 +136,31 @@ fn explain_without_argument_lists_omissions_with_reasons() {
             "every omission carries the pinned reason"
         );
         assert!(
-            entry["admits"].is_array() && !entry["admits"].as_array().unwrap().is_empty(),
+            entry["admits"].is_array()
+                && !entry["admits"]
+                    .as_array()
+                    .is_some_and(|list| list.is_empty()),
             "every omission names the kinds that would back it"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn explain_refuses_unknown_name_with_closed_vocabularies() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
+fn explain_refuses_unknown_name_with_closed_vocabularies() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    init(&dir)?;
 
-    let output = kaya(&dir).arg("explain").arg("nonsense").output().unwrap();
+    let output = kaya(&dir).arg("explain").arg("nonsense").output()?;
     assert!(!output.status.success(), "an unknown name must be refused");
-    let env = envelope(&output);
+    let env = envelope(&output)?;
     assert_eq!(env["ok"], json!(false));
-    let label = env["error"]["label"].as_str().expect("labeled error");
+    let label = env["error"]["label"].as_str().ok_or("labeled error")?;
     assert!(
         !label.is_empty(),
         "the refusal carries a stable error label"
     );
-    let message = env["error"]["message"].as_str().expect("error message");
+    let message = env["error"]["message"].as_str().ok_or("error message")?;
     assert!(
         message.contains("overview") && message.contains("glossary"),
         "the refusal names the closed product and collection vocabularies: {message}"
@@ -162,28 +169,28 @@ fn explain_refuses_unknown_name_with_closed_vocabularies() {
         message.contains("orientation.project-overview"),
         "the refusal names the closed document-kind vocabulary: {message}"
     );
+    Ok(())
 }
 
 #[test]
-fn explain_product_view_agrees_with_the_bare_census() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
+fn explain_product_view_agrees_with_the_bare_census() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    init(&dir)?;
 
     // One Question populates the exploration brief, and brief.md is in both
     // read lists, so tutorial reads emitted from the named view and the
     // census alike.
     let output = kaya(&dir)
         .args(["question", "does explain match publish", "--actor", "probe"])
-        .output()
-        .unwrap();
+        .output()?;
     assert!(
         output.status.success(),
         "capture question failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
 
-    let output = kaya(&dir).args(["explain", "tutorial"]).output().unwrap();
-    let env = envelope(&output);
+    let output = kaya(&dir).args(["explain", "tutorial"]).output()?;
+    let env = envelope(&output)?;
     assert_eq!(env["ok"], json!(true));
     assert_eq!(
         env["data"]["status"],
@@ -195,30 +202,31 @@ fn explain_product_view_agrees_with_the_bare_census() {
         "no structural caveat remains once the reader set reads the brief"
     );
 
-    let output = kaya(&dir).arg("explain").output().unwrap();
-    let env = envelope(&output);
+    let output = kaya(&dir).arg("explain").output()?;
+    let env = envelope(&output)?;
     let names: Vec<&str> = env["data"]["omitted"]
         .as_array()
-        .unwrap()
+        .ok_or("omitted is a list")?
         .iter()
-        .map(|entry| entry["name"].as_str().expect("omission names are strings"))
-        .collect();
+        .map(|entry| entry["name"].as_str().ok_or("omission names are strings"))
+        .collect::<Result<Vec<&str>, _>>()?;
     assert!(
         !names.contains(&"tutorial"),
         "the census agrees with the named view: tutorial is emitted: {names:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn wrong_typed_feeder_attribute_reads_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
+fn wrong_typed_feeder_attribute_reads_refused() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    init(&dir)?;
 
     // A present-but-non-string feeder attribute refuses the build with
     // kaya.projection.reuse_attribute; explain must say "refused" naming
     // the node, never "unpopulated".
     let ledger = dir.path().join(".kaya/ledger.jsonl");
-    std::fs::create_dir_all(ledger.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(ledger.parent().ok_or("ledger parent")?)?;
     std::fs::write(
         &ledger,
         format!(
@@ -235,14 +243,12 @@ fn wrong_typed_feeder_attribute_reads_refused() {
                 "artifacts": [],
             })
         ),
-    )
-    .unwrap();
+    )?;
 
     let output = kaya(&dir)
         .args(["explain", "technical-reference"])
-        .output()
-        .unwrap();
-    let env = envelope(&output);
+        .output()?;
+    let env = envelope(&output)?;
     assert_eq!(env["ok"], json!(true));
     assert_eq!(
         env["data"]["status"],
@@ -255,18 +261,18 @@ fn wrong_typed_feeder_attribute_reads_refused() {
         "the kind view names the offending node and attribute"
     );
 
-    let output = kaya(&dir).arg("explain").output().unwrap();
-    let env = envelope(&output);
+    let output = kaya(&dir).arg("explain").output()?;
+    let env = envelope(&output)?;
     let refused: Vec<&Value> = env["data"]["omitted"]
         .as_array()
-        .unwrap()
+        .ok_or("omitted is a list")?
         .iter()
         .filter(|entry| entry["reason"] == json!("refused-attribute"))
         .collect();
     let catalogue = refused
         .iter()
         .find(|entry| entry["name"] == json!("api-catalogue"))
-        .expect("the collection backed by the technical reference reports refused");
+        .ok_or("the collection backed by the technical reference reports refused")?;
     assert_eq!(
         catalogue["tier"],
         json!("collection"),
@@ -292,18 +298,19 @@ fn wrong_typed_feeder_attribute_reads_refused() {
             .any(|entry| entry["name"] == json!("overview")),
         "products whose kinds are untouched keep the plain omission reason"
     );
+    Ok(())
 }
 
 #[test]
-fn commit_refusal_requires_non_blank_path_like_build() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
+fn commit_refusal_requires_non_blank_path_like_build() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    init(&dir)?;
 
     // The build reaches the commit check only through a non-blank string
     // path; a wrong-typed commit with no path builds fine, so explain must
     // keep reading unpopulated, never refused.
     let ledger = dir.path().join(".kaya/ledger.jsonl");
-    std::fs::create_dir_all(ledger.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(ledger.parent().ok_or("ledger parent")?)?;
     std::fs::write(
         &ledger,
         format!(
@@ -320,14 +327,12 @@ fn commit_refusal_requires_non_blank_path_like_build() {
                 "artifacts": [],
             })
         ),
-    )
-    .unwrap();
+    )?;
 
     let output = kaya(&dir)
         .args(["explain", "reproduction-package"])
-        .output()
-        .unwrap();
-    let env = envelope(&output);
+        .output()?;
+    let env = envelope(&output)?;
     assert_eq!(
         env["data"]["status"],
         json!("unpopulated"),
@@ -337,33 +342,30 @@ fn commit_refusal_requires_non_blank_path_like_build() {
         env["data"].get("refusals").is_none(),
         "no refusals are reported when the build would accept the graph"
     );
+    Ok(())
 }
 
 #[test]
-fn brief_backed_tutorial_publishes() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
+fn brief_backed_tutorial_publishes() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    init(&dir)?;
 
     let output = kaya(&dir)
         .args(["question", "read the brief", "--actor", "probe"])
-        .output()
-        .unwrap();
+        .output()?;
     assert!(
         output.status.success(),
         "capture question failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
 
-    let output = kaya(&dir)
-        .args(["build", "--allow-uncommitted"])
-        .output()
-        .unwrap();
+    let output = kaya(&dir).args(["build", "--allow-uncommitted"]).output()?;
     assert!(
         output.status.success(),
         "build failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let output = kaya(&dir).arg("publish").output().unwrap();
+    let output = kaya(&dir).arg("publish").output()?;
     assert!(
         output.status.success(),
         "publish failed: {}",
@@ -375,12 +377,13 @@ fn brief_backed_tutorial_publishes() {
         page.exists(),
         "a populated exploration brief backs tutorial: publish writes the page"
     );
+    Ok(())
 }
 
 #[test]
-fn explain_covers_every_document_kind() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
+fn explain_covers_every_document_kind() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    init(&dir)?;
 
     // Vocabulary parity: the contract table must know every kind the
     // publication source map admits, or the census silently narrows.
@@ -390,8 +393,8 @@ fn explain_covers_every_document_kind() {
         "the pinned kind vocabulary"
     );
     for kind in kaya::publication::DOCUMENT_KINDS {
-        let output = kaya(&dir).arg("explain").arg(kind).output().unwrap();
-        let env = envelope(&output);
+        let output = kaya(&dir).arg("explain").arg(kind).output()?;
+        let env = envelope(&output)?;
         assert_eq!(
             env["ok"],
             json!(true),
@@ -404,4 +407,5 @@ fn explain_covers_every_document_kind() {
             "every document kind answers by its block name"
         );
     }
+    Ok(())
 }

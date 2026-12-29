@@ -43,8 +43,8 @@ fn ledger_path(dir: &TempDir) -> std::path::PathBuf {
 }
 
 #[test]
-fn appends_only_extend_the_file() {
-    let dir = tempfile::tempdir().unwrap();
+fn appends_only_extend_the_file() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     assert_eq!(ledger.path(), path.as_path());
@@ -52,59 +52,55 @@ fn appends_only_extend_the_file() {
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
 
-    assert_eq!(ledger.append(&first).unwrap(), AppendOutcome::Appended);
-    let after_first = fs::read(&path).unwrap();
-    assert_eq!(
-        after_first,
-        to_line(&first).expect("event data is finite").into_bytes()
-    );
+    assert_eq!(ledger.append(&first)?, AppendOutcome::Appended);
+    let after_first = fs::read(&path)?;
+    assert_eq!(after_first, to_line(&first)?.into_bytes());
 
-    assert_eq!(ledger.append(&second).unwrap(), AppendOutcome::Appended);
-    let after_second = fs::read(&path).unwrap();
+    assert_eq!(ledger.append(&second)?, AppendOutcome::Appended);
+    let after_second = fs::read(&path)?;
     assert_eq!(&after_second[..after_first.len()], &after_first[..]);
     assert_eq!(
         after_second,
-        [
-            after_first,
-            to_line(&second).expect("event data is finite").into_bytes()
-        ]
-        .concat()
+        [after_first, to_line(&second)?.into_bytes()].concat()
     );
+    Ok(())
 }
 
 #[test]
-fn identical_replay_is_a_byte_identical_no_op() {
-    let dir = tempfile::tempdir().unwrap();
+fn identical_replay_is_a_byte_identical_no_op() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let event = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
 
-    assert_eq!(ledger.append(&event).unwrap(), AppendOutcome::Appended);
-    let before = fs::read(&path).unwrap();
-    assert_eq!(ledger.append(&event).unwrap(), AppendOutcome::Duplicate);
-    assert_eq!(fs::read(&path).unwrap(), before);
+    assert_eq!(ledger.append(&event)?, AppendOutcome::Appended);
+    let before = fs::read(&path)?;
+    assert_eq!(ledger.append(&event)?, AppendOutcome::Duplicate);
+    assert_eq!(fs::read(&path)?, before);
 
-    let mut reopened = Ledger::open(&path).unwrap();
-    assert_eq!(reopened.append(&event).unwrap(), AppendOutcome::Duplicate);
-    assert_eq!(fs::read(&path).unwrap(), before);
+    let mut reopened = Ledger::open(&path)?;
+    assert_eq!(reopened.append(&event)?, AppendOutcome::Duplicate);
+    assert_eq!(fs::read(&path)?, before);
+    Ok(())
 }
 
 #[test]
-fn id_reuse_with_changed_bytes_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+fn id_reuse_with_changed_bytes_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let event = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
 
-    assert_eq!(ledger.append(&event).unwrap(), AppendOutcome::Appended);
-    let before = fs::read(&path).unwrap();
+    assert_eq!(ledger.append(&event)?, AppendOutcome::Appended);
+    let before = fs::read(&path)?;
 
     let mut changed = event.clone();
     changed.data = json!({"passed": 4});
     let err = ledger.append(&changed).unwrap_err();
     assert_eq!(err.label, "kaya.ledger.id_reuse");
     assert!(err.message.contains(FIRST), "{}", err.message);
-    assert_eq!(fs::read(&path).unwrap(), before);
+    assert_eq!(fs::read(&path)?, before);
+    Ok(())
 }
 
 /// Pin the documented replay policy (kaya-sh6): a semantically-equal replay
@@ -112,22 +108,22 @@ fn id_reuse_with_changed_bytes_is_refused() {
 /// a dropped trailing newline, both accepted by the parser) refuses with
 /// id_reuse instead of deduping — the stored bytes are the record.
 #[test]
-fn cosmetically_different_replay_of_hand_edited_line_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+fn cosmetically_different_replay_of_hand_edited_line_is_refused()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let event = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    assert_eq!(ledger.append(&event).unwrap(), AppendOutcome::Appended);
+    assert_eq!(ledger.append(&event)?, AppendOutcome::Appended);
 
     // Hand-edit the stored line: re-serialize the parsed JSON with sorted
     // keys and no trailing newline. serde_json parses it to the same Event,
     // but the bytes differ from the canonical line.
-    let line = to_line(&event).expect("finite event serializes");
-    let parsed: serde_json::Value =
-        serde_json::from_str(line.trim_end()).expect("canonical line parses");
-    let hand_edited = serde_json::to_string(&parsed).expect("hand edit serializes");
+    let line = to_line(&event)?;
+    let parsed: serde_json::Value = serde_json::from_str(line.trim_end())?;
+    let hand_edited = serde_json::to_string(&parsed)?;
     assert_ne!(hand_edited.as_bytes(), line.as_bytes());
-    fs::write(&path, hand_edited.as_bytes()).unwrap();
+    fs::write(&path, hand_edited.as_bytes())?;
 
     let err = ledger.append(&event).unwrap_err();
     assert_eq!(err.label, "kaya.ledger.id_reuse");
@@ -136,12 +132,14 @@ fn cosmetically_different_replay_of_hand_edited_line_is_refused() {
     // the refusal; the content bytes are otherwise untouched.
     let mut stored = hand_edited.into_bytes();
     stored.push(b'\n');
-    assert_eq!(fs::read(&path).unwrap(), stored);
+    assert_eq!(fs::read(&path)?, stored);
+    Ok(())
 }
 
 #[test]
-fn corrections_supersede_without_rewriting_the_original_line() {
-    let dir = tempfile::tempdir().unwrap();
+fn corrections_supersede_without_rewriting_the_original_line()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let original = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
@@ -151,24 +149,18 @@ fn corrections_supersede_without_rewriting_the_original_line() {
         json!({"passed": 3, "supersedes": FIRST}),
     );
 
-    assert_eq!(ledger.append(&original).unwrap(), AppendOutcome::Appended);
-    let original_bytes = fs::read(&path).unwrap();
+    assert_eq!(ledger.append(&original)?, AppendOutcome::Appended);
+    let original_bytes = fs::read(&path)?;
 
-    assert_eq!(ledger.append(&correction).unwrap(), AppendOutcome::Appended);
-    let after = fs::read(&path).unwrap();
+    assert_eq!(ledger.append(&correction)?, AppendOutcome::Appended);
+    let after = fs::read(&path)?;
     assert_eq!(&after[..original_bytes.len()], &original_bytes[..]);
     assert_eq!(
         after,
-        [
-            original_bytes,
-            to_line(&correction)
-                .expect("event data is finite")
-                .into_bytes()
-        ]
-        .concat()
+        [original_bytes, to_line(&correction)?.into_bytes()].concat()
     );
 
-    let (events, recovery) = ledger.read_recovered().unwrap();
+    let (events, recovery) = ledger.read_recovered()?;
     assert_eq!(
         recovery,
         Recovery {
@@ -182,26 +174,27 @@ fn corrections_supersede_without_rewriting_the_original_line() {
     assert_eq!(effective.len(), 1);
     assert_eq!(effective[0].id, original.id);
     assert_eq!(effective[0].data, json!({"passed": 3}));
+    Ok(())
 }
 
 #[test]
-fn digests_are_stable_across_reads() {
-    let dir = tempfile::tempdir().unwrap();
+fn digests_are_stable_across_reads() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
-    ledger.append(&first).unwrap();
-    ledger.append(&second).unwrap();
+    ledger.append(&first)?;
+    ledger.append(&second)?;
 
-    let bytes = fs::read(&path).unwrap();
+    let bytes = fs::read(&path)?;
     let anchor = Anchor::of(&bytes);
-    assert_eq!(anchor, Anchor::of(&fs::read(&path).unwrap()));
+    assert_eq!(anchor, Anchor::of(&fs::read(&path)?));
     assert_eq!(anchor.digest, sha256_hex(&bytes));
     assert_eq!(anchor.byte_len, bytes.len());
     assert_eq!(anchor.line_digests.len(), 2);
 
-    let (events, recovery) = ledger.read_recovered().unwrap();
+    let (events, recovery) = ledger.read_recovered()?;
     assert_eq!(
         recovery,
         Recovery {
@@ -210,24 +203,25 @@ fn digests_are_stable_across_reads() {
         }
     );
     assert_eq!(events.len(), 2);
-    assert_eq!(Anchor::of(&fs::read(&path).unwrap()), anchor);
-    let (verified, recovery) = ledger.read_verified(&anchor).unwrap();
+    assert_eq!(Anchor::of(&fs::read(&path)?), anchor);
+    let (verified, recovery) = ledger.read_verified(&anchor)?;
     assert_eq!(verified.len(), 2);
     assert_eq!(recovery, Recovery::default());
+    Ok(())
 }
 
 #[test]
-fn tampered_line_is_refused_naming_the_line_number() {
-    let dir = tempfile::tempdir().unwrap();
+fn tampered_line_is_refused_naming_the_line_number() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     for (id, passed) in [(FIRST, 3), (SECOND, 4), (THIRD, 5)] {
         let event = experiment_event(id, "experiment.run.completed", json!({"passed": passed}));
-        ledger.append(&event).unwrap();
+        ledger.append(&event)?;
     }
-    let anchor = Anchor::of(&fs::read(&path).unwrap());
+    let anchor = Anchor::of(&fs::read(&path)?);
 
-    let text = String::from_utf8(fs::read(&path).unwrap()).unwrap();
+    let text = String::from_utf8(fs::read(&path)?)?;
     let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
     assert_eq!(lines.len(), 3);
     let tampered = lines[1].replace("\"passed\":4", "\"passed\":9");
@@ -235,7 +229,7 @@ fn tampered_line_is_refused_naming_the_line_number() {
     lines[1] = tampered;
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');
-    fs::write(&path, rewritten).unwrap();
+    fs::write(&path, rewritten)?;
 
     let err = ledger.read_verified(&anchor).unwrap_err();
     assert_eq!(err.label, "kaya.ledger.digest_mismatch");
@@ -243,28 +237,29 @@ fn tampered_line_is_refused_naming_the_line_number() {
     assert_eq!(err.to_string(), format!("{}: {}", err.label, err.message));
 
     // The unverified path still parses the bytes; verification is what refuses.
-    assert_eq!(ledger.read_recovered().unwrap().0.len(), 3);
+    assert_eq!(ledger.read_recovered()?.0.len(), 3);
+    Ok(())
 }
 
 #[test]
-fn crash_tail_is_recovered_and_reported() {
-    let dir = tempfile::tempdir().unwrap();
+fn crash_tail_is_recovered_and_reported() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
-    ledger.append(&first).unwrap();
-    ledger.append(&second).unwrap();
-    let clean = fs::read(&path).unwrap();
+    ledger.append(&first)?;
+    ledger.append(&second)?;
+    let clean = fs::read(&path)?;
 
     let partial = br#"{"id":"01JAV3Z0Y6W4Z5X8B7C6D5E4"#;
     {
-        let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
-        file.write_all(partial).unwrap();
+        let mut file = fs::OpenOptions::new().append(true).open(&path)?;
+        file.write_all(partial)?;
     }
-    assert_eq!(fs::read(&path).unwrap().len(), clean.len() + partial.len());
+    assert_eq!(fs::read(&path)?.len(), clean.len() + partial.len());
 
-    let (events, recovery) = ledger.read_recovered().unwrap();
+    let (events, recovery) = ledger.read_recovered()?;
     assert_eq!(events.len(), 2);
     assert_eq!(
         recovery,
@@ -273,50 +268,45 @@ fn crash_tail_is_recovered_and_reported() {
             appended_newline: false,
         }
     );
-    assert_eq!(fs::read(&path).unwrap(), clean);
+    assert_eq!(fs::read(&path)?, clean);
 
-    let (events, recovery) = ledger.read_recovered().unwrap();
+    let (events, recovery) = ledger.read_recovered()?;
     assert_eq!(recovery, Recovery::default());
     assert_eq!(events.len(), 2);
 
     let third = experiment_event(THIRD, "experiment.run.completed", json!({"passed": 5}));
-    assert_eq!(ledger.append(&third).unwrap(), AppendOutcome::Appended);
-    let after = fs::read(&path).unwrap();
+    assert_eq!(ledger.append(&third)?, AppendOutcome::Appended);
+    let after = fs::read(&path)?;
     assert_eq!(&after[..clean.len()], &clean[..]);
-    assert_eq!(
-        after,
-        [
-            clean,
-            to_line(&third).expect("event data is finite").into_bytes()
-        ]
-        .concat()
-    );
+    assert_eq!(after, [clean, to_line(&third)?.into_bytes()].concat());
+    Ok(())
 }
 
 #[test]
-fn empty_ledger_digest_is_sha256_of_no_bytes() {
-    let dir = tempfile::tempdir().unwrap();
+fn empty_ledger_digest_is_sha256_of_no_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
-    fs::write(&path, b"").unwrap();
-    let ledger = Ledger::open(&path).unwrap();
+    fs::write(&path, b"")?;
+    let ledger = Ledger::open(&path)?;
 
-    let (events, recovery) = ledger.read_recovered().unwrap();
+    let (events, recovery) = ledger.read_recovered()?;
     assert!(events.is_empty());
     assert_eq!(recovery, Recovery::default());
 
-    let anchor = Anchor::of(&fs::read(&path).unwrap());
+    let anchor = Anchor::of(&fs::read(&path)?);
     assert_eq!(anchor.digest, EMPTY_SHA256);
     assert_eq!(anchor.digest, sha256_hex(b""));
     assert_eq!(anchor.byte_len, 0);
     assert!(anchor.line_digests.is_empty());
-    let (events, recovery) = ledger.read_verified(&anchor).unwrap();
+    let (events, recovery) = ledger.read_verified(&anchor)?;
     assert!(events.is_empty());
     assert_eq!(recovery, Recovery::default());
+    Ok(())
 }
 
 #[test]
-fn opening_a_missing_ledger_is_a_labeled_error() {
-    let dir = tempfile::tempdir().unwrap();
+fn opening_a_missing_ledger_is_a_labeled_error() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
 
     let err = Ledger::open(&path).unwrap_err();
@@ -325,26 +315,26 @@ fn opening_a_missing_ledger_is_a_labeled_error() {
 
     let err = Ledger::new(&path).read_recovered().unwrap_err();
     assert_eq!(err.label, "kaya.ledger.missing");
+    Ok(())
 }
 
 #[test]
-fn first_append_creates_the_ledger() {
-    let dir = tempfile::tempdir().unwrap();
+fn first_append_creates_the_ledger() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     assert!(!path.exists());
 
     let mut ledger = Ledger::new(&path);
     let event = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    assert_eq!(ledger.append(&event).unwrap(), AppendOutcome::Appended);
-    assert_eq!(
-        fs::read(&path).unwrap(),
-        to_line(&event).expect("event data is finite").into_bytes()
-    );
+    assert_eq!(ledger.append(&event)?, AppendOutcome::Appended);
+    assert_eq!(fs::read(&path)?, to_line(&event)?.into_bytes());
+    Ok(())
 }
 
 #[test]
-fn resolve_effective_excludes_correction_events_and_keeps_superseded_targets() {
-    let dir = tempfile::tempdir().unwrap();
+fn resolve_effective_excludes_correction_events_and_keeps_superseded_targets()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let original = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
@@ -354,61 +344,57 @@ fn resolve_effective_excludes_correction_events_and_keeps_superseded_targets() {
         json!({"supersedes": [FIRST], "passed": 3}),
     );
     let unrelated = experiment_event(THIRD, "experiment.run.completed", json!({"passed": 5}));
-    ledger.append(&original).unwrap();
-    ledger.append(&correction).unwrap();
-    ledger.append(&unrelated).unwrap();
+    ledger.append(&original)?;
+    ledger.append(&correction)?;
+    ledger.append(&unrelated)?;
 
-    let (events, _) = ledger.read_recovered().unwrap();
+    let (events, _) = ledger.read_recovered()?;
     assert_eq!(events.len(), 3);
     let effective = resolve_effective(&events);
     let ids: Vec<&str> = effective.iter().map(|event| event.id.as_str()).collect();
     assert_eq!(ids, vec![FIRST, THIRD]);
+    Ok(())
 }
 
 #[test]
-fn verified_read_accepts_growth_after_the_anchor() {
-    let dir = tempfile::tempdir().unwrap();
+fn verified_read_accepts_growth_after_the_anchor() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
 
-    ledger.append(&first).unwrap();
-    let anchor = Anchor::of(&fs::read(&path).unwrap());
-    assert_eq!(
-        anchor.byte_len,
-        to_line(&first).expect("event data is finite").len()
-    );
+    ledger.append(&first)?;
+    let anchor = Anchor::of(&fs::read(&path)?);
+    assert_eq!(anchor.byte_len, to_line(&first)?.len());
 
-    ledger.append(&second).unwrap();
-    let (events, recovery) = ledger.read_verified(&anchor).unwrap();
+    ledger.append(&second)?;
+    let (events, recovery) = ledger.read_verified(&anchor)?;
     assert_eq!(events, vec![first.clone(), second]);
     assert_eq!(recovery, Recovery::default());
 
-    let bytes = fs::read(&path).unwrap();
-    assert_eq!(
-        &bytes[..anchor.byte_len],
-        to_line(&first).expect("event data is finite").as_bytes()
-    );
+    let bytes = fs::read(&path)?;
+    assert_eq!(&bytes[..anchor.byte_len], to_line(&first)?.as_bytes());
+    Ok(())
 }
 
 #[test]
-fn verified_read_reports_a_crash_tail_after_the_anchor() {
-    let dir = tempfile::tempdir().unwrap();
+fn verified_read_reports_a_crash_tail_after_the_anchor() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    ledger.append(&first).unwrap();
-    let anchored = fs::read(&path).unwrap();
+    ledger.append(&first)?;
+    let anchored = fs::read(&path)?;
     let anchor = Anchor::of(&anchored);
 
     let partial = br#"{"id":"01JAV3Z0Y6W4Z5X8B7C6D5E4"#;
     {
-        let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
-        file.write_all(partial).unwrap();
+        let mut file = fs::OpenOptions::new().append(true).open(&path)?;
+        file.write_all(partial)?;
     }
 
-    let (events, recovery) = ledger.read_verified(&anchor).unwrap();
+    let (events, recovery) = ledger.read_verified(&anchor)?;
     assert_eq!(events, vec![first]);
     assert_eq!(
         recovery,
@@ -417,24 +403,26 @@ fn verified_read_reports_a_crash_tail_after_the_anchor() {
             appended_newline: false,
         }
     );
-    assert_eq!(fs::read(&path).unwrap(), anchored);
+    assert_eq!(fs::read(&path)?, anchored);
+    Ok(())
 }
 
 #[test]
-fn complete_unterminated_line_is_preserved_by_appending_a_newline() {
-    let dir = tempfile::tempdir().unwrap();
+fn complete_unterminated_line_is_preserved_by_appending_a_newline()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
-    ledger.append(&first).unwrap();
-    ledger.append(&second).unwrap();
+    ledger.append(&first)?;
+    ledger.append(&second)?;
 
-    let clean = fs::read(&path).unwrap();
+    let clean = fs::read(&path)?;
     let unterminated = &clean[..clean.len() - 1];
-    fs::write(&path, unterminated).unwrap();
+    fs::write(&path, unterminated)?;
 
-    let (events, recovery) = ledger.read_recovered().unwrap();
+    let (events, recovery) = ledger.read_recovered()?;
     assert_eq!(events, vec![first, second]);
     assert_eq!(
         recovery,
@@ -443,26 +431,27 @@ fn complete_unterminated_line_is_preserved_by_appending_a_newline() {
             appended_newline: true,
         }
     );
-    assert_eq!(fs::read(&path).unwrap(), clean);
+    assert_eq!(fs::read(&path)?, clean);
+    Ok(())
 }
 
 #[test]
-fn verified_read_reports_an_appended_newline_on_growth() {
-    let dir = tempfile::tempdir().unwrap();
+fn verified_read_reports_an_appended_newline_on_growth() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
-    ledger.append(&first).unwrap();
-    let anchored = fs::read(&path).unwrap();
+    ledger.append(&first)?;
+    let anchored = fs::read(&path)?;
     let anchor = Anchor::of(&anchored);
 
-    let second_line = to_line(&second).expect("event data is finite");
+    let second_line = to_line(&second)?;
     let mut unterminated = [anchored.clone(), second_line.clone().into_bytes()].concat();
     assert_eq!(unterminated.pop(), Some(b'\n'));
-    fs::write(&path, &unterminated).unwrap();
+    fs::write(&path, &unterminated)?;
 
-    let (events, recovery) = ledger.read_verified(&anchor).unwrap();
+    let (events, recovery) = ledger.read_verified(&anchor)?;
     assert_eq!(events, vec![first, second.clone()]);
     assert_eq!(
         recovery,
@@ -472,61 +461,61 @@ fn verified_read_reports_an_appended_newline_on_growth() {
         }
     );
     assert_eq!(
-        fs::read(&path).unwrap(),
+        fs::read(&path)?,
         [anchored, second_line.into_bytes()].concat()
     );
+    Ok(())
 }
 
 #[test]
-fn duplicate_identical_lines_are_refused_naming_both_lines() {
-    let dir = tempfile::tempdir().unwrap();
+fn duplicate_identical_lines_are_refused_naming_both_lines()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let event = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    ledger.append(&event).unwrap();
+    ledger.append(&event)?;
 
-    let line = fs::read(&path).unwrap();
-    fs::write(&path, [line.clone(), line].concat()).unwrap();
+    let line = fs::read(&path)?;
+    fs::write(&path, [line.clone(), line].concat())?;
 
     let err = ledger.read_recovered().unwrap_err();
     assert_eq!(err.label, "kaya.ledger.id_reuse");
     assert!(err.message.contains(FIRST), "{}", err.message);
     assert!(err.message.contains("lines 1 and 2"), "{}", err.message);
+    Ok(())
 }
 
 #[test]
-fn duplicate_ids_with_changed_bytes_are_refused_on_read() {
-    let dir = tempfile::tempdir().unwrap();
+fn duplicate_ids_with_changed_bytes_are_refused_on_read() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let original = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
     let mut changed = original.clone();
     changed.data = json!({"passed": 9});
-    ledger.append(&original).unwrap();
+    ledger.append(&original)?;
 
     fs::write(
         &path,
         [
-            to_line(&original)
-                .expect("event data is finite")
-                .into_bytes(),
-            to_line(&changed)
-                .expect("event data is finite")
-                .into_bytes(),
+            to_line(&original)?.into_bytes(),
+            to_line(&changed)?.into_bytes(),
         ]
         .concat(),
-    )
-    .unwrap();
+    )?;
 
     let err = ledger.read_recovered().unwrap_err();
     assert_eq!(err.label, "kaya.ledger.id_reuse");
     assert!(err.message.contains(FIRST), "{}", err.message);
     assert!(err.message.contains("lines 1 and 2"), "{}", err.message);
+    Ok(())
 }
 
 #[test]
-fn resolve_effective_applies_a_run_counts_correction() {
-    let dir = tempfile::tempdir().unwrap();
+fn resolve_effective_applies_a_run_counts_correction() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let original = experiment_event(
@@ -540,17 +529,15 @@ fn resolve_effective_applies_a_run_counts_correction() {
         json!({"supersedes": FIRST, "passed": 4, "failed": 0, "ignored": 0, "total": 4}),
     );
 
-    ledger.append(&original).unwrap();
-    let original_line = to_line(&original)
-        .expect("event data is finite")
-        .into_bytes();
-    let before = fs::read(&path).unwrap();
-    ledger.append(&correction).unwrap();
-    let after = fs::read(&path).unwrap();
+    ledger.append(&original)?;
+    let original_line = to_line(&original)?.into_bytes();
+    let before = fs::read(&path)?;
+    ledger.append(&correction)?;
+    let after = fs::read(&path)?;
     assert_eq!(&after[..before.len()], &before[..]);
     assert_eq!(&after[..original_line.len()], &original_line[..]);
 
-    let (events, _) = ledger.read_recovered().unwrap();
+    let (events, _) = ledger.read_recovered()?;
     let effective = resolve_effective(&events);
     assert_eq!(effective.len(), 1);
 
@@ -564,12 +551,13 @@ fn resolve_effective_applies_a_run_counts_correction() {
         json!({"passed": 4, "failed": 0, "ignored": 0, "total": 4})
     );
     assert!(event.data.get("supersedes").is_none());
-    assert_eq!(fs::read(&path).unwrap(), after);
+    assert_eq!(fs::read(&path)?, after);
+    Ok(())
 }
 
 #[test]
-fn resolve_effective_lets_later_corrections_win() {
-    let dir = tempfile::tempdir().unwrap();
+fn resolve_effective_lets_later_corrections_win() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let original = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
@@ -583,80 +571,85 @@ fn resolve_effective_lets_later_corrections_win() {
         "experiment.run.corrected",
         json!({"supersedes": [FIRST], "passed": 5}),
     );
-    ledger.append(&original).unwrap();
-    ledger.append(&first_correction).unwrap();
-    ledger.append(&second_correction).unwrap();
+    ledger.append(&original)?;
+    ledger.append(&first_correction)?;
+    ledger.append(&second_correction)?;
 
-    let (events, _) = ledger.read_recovered().unwrap();
+    let (events, _) = ledger.read_recovered()?;
     let effective = resolve_effective(&events);
     assert_eq!(effective.len(), 1);
     assert_eq!(effective[0].id, FIRST);
     assert_eq!(effective[0].data, json!({"passed": 5}));
+    Ok(())
 }
 
 #[test]
-fn stale_anchor_for_a_shorter_ledger_is_refused_naming_the_missing_line() {
-    let dir = tempfile::tempdir().unwrap();
+fn stale_anchor_for_a_shorter_ledger_is_refused_naming_the_missing_line()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
-    ledger.append(&first).unwrap();
-    ledger.append(&second).unwrap();
+    ledger.append(&first)?;
+    ledger.append(&second)?;
 
-    let anchor = Anchor::of(&fs::read(&path).unwrap());
-    fs::write(&path, to_line(&first).expect("event data is finite")).unwrap();
+    let anchor = Anchor::of(&fs::read(&path)?);
+    fs::write(&path, to_line(&first)?)?;
 
     let err = ledger.read_verified(&anchor).unwrap_err();
     assert_eq!(err.label, "kaya.ledger.digest_mismatch");
     assert!(err.message.contains("line 2"), "{}", err.message);
+    Ok(())
 }
 
 #[test]
-fn non_line_aligned_anchor_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+fn non_line_aligned_anchor_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    ledger.append(&first).unwrap();
+    ledger.append(&first)?;
 
-    let bytes = fs::read(&path).unwrap();
+    let bytes = fs::read(&path)?;
     let anchor = Anchor::of(&bytes[..bytes.len() - 2]);
     assert!(anchor.line_digests.is_empty());
 
     let err = ledger.read_verified(&anchor).unwrap_err();
     assert_eq!(err.label, "kaya.ledger.digest_mismatch");
     assert!(err.message.contains("line 1"), "{}", err.message);
+    Ok(())
 }
 
 #[test]
-fn anchor_byte_len_round_trips_through_verification() {
-    let dir = tempfile::tempdir().unwrap();
+fn anchor_byte_len_round_trips_through_verification() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
-    ledger.append(&first).unwrap();
-    ledger.append(&second).unwrap();
+    ledger.append(&first)?;
+    ledger.append(&second)?;
 
-    let bytes = fs::read(&path).unwrap();
+    let bytes = fs::read(&path)?;
     let anchor = Anchor::of(&bytes);
     assert_eq!(anchor.byte_len, bytes.len());
     assert_eq!(anchor.line_digests.len(), 2);
     assert_eq!(anchor, Anchor::of(&bytes));
 
-    let (events, recovery) = ledger.read_verified(&anchor).unwrap();
+    let (events, recovery) = ledger.read_verified(&anchor)?;
     assert_eq!(events, vec![first, second]);
     assert_eq!(recovery, Recovery::default());
+    Ok(())
 }
 
 #[test]
-fn committed_ledger_diff_shows_only_additions() {
+fn committed_ledger_diff_shows_only_additions() -> Result<(), Box<dyn std::error::Error>> {
     use std::process::Command;
 
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
-    let git = |args: &[&str]| {
+    let git = |args: &[&str]| -> Result<String, Box<dyn std::error::Error>> {
         let out = Command::new("git")
             .arg("-C")
             .arg(dir.path())
@@ -669,27 +662,26 @@ fn committed_ledger_diff_shows_only_additions() {
             .env("GIT_AUTHOR_DATE", "2026-11-16T00:00:00+00:00")
             .env("GIT_COMMITTER_DATE", "2026-11-16T00:00:00+00:00")
             .args(args)
-            .output()
-            .expect("git runs");
+            .output()?;
         assert!(
             out.status.success(),
             "git {args:?}: {}",
             String::from_utf8_lossy(&out.stderr)
         );
-        String::from_utf8_lossy(&out.stdout).into_owned()
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     };
 
-    git(&["init", "--quiet"]);
+    git(&["init", "--quiet"])?;
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    ledger.append(&first).unwrap();
-    git(&["add", "ledger.jsonl"]);
-    git(&["commit", "--quiet", "--message", "seed the ledger"]);
+    ledger.append(&first)?;
+    git(&["add", "ledger.jsonl"])?;
+    git(&["commit", "--quiet", "--message", "seed the ledger"])?;
 
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
-    ledger.append(&second).unwrap();
+    ledger.append(&second)?;
 
-    let diff = git(&["diff", "--unified=0", "--", "ledger.jsonl"]);
+    let diff = git(&["diff", "--unified=0", "--", "ledger.jsonl"])?;
     let removed: Vec<&str> = diff
         .lines()
         .filter(|line| line.starts_with('-') && !line.starts_with("---"))
@@ -702,54 +694,62 @@ fn committed_ledger_diff_shows_only_additions() {
         diff.lines().any(|line| line.starts_with('+')),
         "the appended line appears in the diff: {diff}"
     );
+    Ok(())
 }
 
 const FOURTH: &str = "01JAV3Z0Y6W4Z5X8B7C6D5E4F4";
 
 /// Assert the ledger refuses `event` with the supersedes label and no byte change.
-fn assert_supersedes_refused(ledger: &mut Ledger, path: &std::path::Path, event: &Event) {
+fn assert_supersedes_refused(
+    ledger: &mut Ledger,
+    path: &std::path::Path,
+    event: &Event,
+) -> Result<(), Box<dyn std::error::Error>> {
     let before = fs::read(path).unwrap_or_default();
     let err = ledger.append(event).unwrap_err();
     assert_eq!(err.label, "kaya.ledger.supersedes_invalid");
     assert!(err.message.contains(&event.id), "{}", err.message);
     assert_eq!(fs::read(path).unwrap_or_default(), before);
+    Ok(())
 }
 
 #[test]
-fn dangling_supersedes_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = ledger_path(&dir);
-    let mut ledger = Ledger::new(&path);
-    let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    assert_eq!(ledger.append(&first).unwrap(), AppendOutcome::Appended);
+fn malformed_supersedes_targets_are_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let cases = [
+        ("dangling target", json!({"passed": 4, "supersedes": THIRD})),
+        ("self reference", json!({"passed": 4, "supersedes": SECOND})),
+        (
+            "object shape",
+            json!({"passed": 4, "supersedes": {"id": FIRST}}),
+        ),
+        ("empty array", json!({"passed": 4, "supersedes": []})),
+    ];
+    for (label, supersedes) in cases {
+        let dir = tempfile::tempdir()?;
+        let path = ledger_path(&dir);
+        let mut ledger = Ledger::new(&path);
+        let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
+        assert_eq!(ledger.append(&first)?, AppendOutcome::Appended);
 
-    let dangling = experiment_event(
-        SECOND,
-        "experiment.run.corrected",
-        json!({"passed": 4, "supersedes": THIRD}),
-    );
-    assert_supersedes_refused(&mut ledger, &path, &dangling);
+        let event = experiment_event(SECOND, "experiment.run.corrected", supersedes);
+        let before = fs::read(&path)?;
+        let err = ledger
+            .append(&event)
+            .err()
+            .ok_or_else(|| format!("{label}: expected supersedes refusal, got appended"))?;
+        assert_eq!(err.label, "kaya.ledger.supersedes_invalid", "{label}");
+        assert!(err.message.contains(&event.id), "{label}: {}", err.message);
+        assert_eq!(
+            fs::read(&path)?,
+            before,
+            "{label}: refusal must leave the file unchanged"
+        );
+    }
+    Ok(())
 }
-
 #[test]
-fn self_referencing_supersedes_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = ledger_path(&dir);
-    let mut ledger = Ledger::new(&path);
-    let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    assert_eq!(ledger.append(&first).unwrap(), AppendOutcome::Appended);
-
-    let self_referencing = experiment_event(
-        SECOND,
-        "experiment.run.corrected",
-        json!({"passed": 4, "supersedes": SECOND}),
-    );
-    assert_supersedes_refused(&mut ledger, &path, &self_referencing);
-}
-
-#[test]
-fn mutual_supersedes_cycle_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+fn mutual_supersedes_cycle_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     // A forward-referencing stored line stands in for a pre-validation
     // ledger: appending B{supersedes: A} closes A -> B -> A, which the
@@ -760,27 +760,25 @@ fn mutual_supersedes_cycle_is_refused() {
         "experiment.run.completed",
         json!({"passed": 3, "supersedes": SECOND}),
     );
-    fs::write(&path, to_line(&a).expect("event data is finite")).unwrap();
+    fs::write(&path, to_line(&a)?)?;
     let mut ledger = Ledger::new(&path);
     let b = experiment_event(
         SECOND,
         "experiment.run.corrected",
         json!({"passed": 4, "supersedes": FIRST}),
     );
-    assert_supersedes_refused(&mut ledger, &path, &b);
+    assert_supersedes_refused(&mut ledger, &path, &b)?;
     assert_eq!(
-        fs::read_to_string(&path)
-            .expect("ledger reads")
-            .lines()
-            .count(),
+        fs::read_to_string(&path)?.lines().count(),
         1,
         "refusal leaves only the stored line"
     );
+    Ok(())
 }
 
 #[test]
-fn three_event_supersedes_cycle_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+fn three_event_supersedes_cycle_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     // A forward-referencing stored line (as a pre-validation ledger could
     // hold) lets a fresh append close a genuine 3-cycle: C -> B -> A -> C.
@@ -789,80 +787,51 @@ fn three_event_supersedes_cycle_is_refused() {
         "experiment.run.completed",
         json!({"passed": 3, "supersedes": THIRD}),
     );
-    fs::write(&path, to_line(&a).expect("event data is finite")).unwrap();
+    fs::write(&path, to_line(&a)?)?;
     let mut ledger = Ledger::new(&path);
     let b = experiment_event(
         SECOND,
         "experiment.run.corrected",
         json!({"passed": 4, "supersedes": FIRST}),
     );
-    assert_eq!(ledger.append(&b).unwrap(), AppendOutcome::Appended);
+    assert_eq!(ledger.append(&b)?, AppendOutcome::Appended);
     let cycle = experiment_event(
         THIRD,
         "experiment.run.corrected",
         json!({"passed": 8, "supersedes": SECOND}),
     );
-    assert_supersedes_refused(&mut ledger, &path, &cycle);
+    assert_supersedes_refused(&mut ledger, &path, &cycle)?;
+    Ok(())
 }
 
 #[test]
-fn supersedes_object_shape_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+fn supersedes_array_with_non_string_entry_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    assert_eq!(ledger.append(&first).unwrap(), AppendOutcome::Appended);
-
-    let malformed = experiment_event(
-        SECOND,
-        "experiment.run.corrected",
-        json!({"passed": 4, "supersedes": {"id": FIRST}}),
-    );
-    assert_supersedes_refused(&mut ledger, &path, &malformed);
-}
-
-#[test]
-fn supersedes_empty_array_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = ledger_path(&dir);
-    let mut ledger = Ledger::new(&path);
-    let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    assert_eq!(ledger.append(&first).unwrap(), AppendOutcome::Appended);
-
-    let empty_array = experiment_event(
-        SECOND,
-        "experiment.run.corrected",
-        json!({"passed": 4, "supersedes": []}),
-    );
-    assert_supersedes_refused(&mut ledger, &path, &empty_array);
-}
-
-#[test]
-fn supersedes_array_with_non_string_entry_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = ledger_path(&dir);
-    let mut ledger = Ledger::new(&path);
-    let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    assert_eq!(ledger.append(&first).unwrap(), AppendOutcome::Appended);
+    assert_eq!(ledger.append(&first)?, AppendOutcome::Appended);
 
     let mixed = experiment_event(
         SECOND,
         "experiment.run.corrected",
         json!({"passed": 4, "supersedes": [FIRST, 7]}),
     );
-    assert_supersedes_refused(&mut ledger, &path, &mixed);
+    assert_supersedes_refused(&mut ledger, &path, &mixed)?;
 
     let empty_string_entry = experiment_event(
         THIRD,
         "experiment.run.corrected",
         json!({"passed": 5, "supersedes": [FIRST, ""]}),
     );
-    assert_supersedes_refused(&mut ledger, &path, &empty_string_entry);
+    assert_supersedes_refused(&mut ledger, &path, &empty_string_entry)?;
+    Ok(())
 }
 
 #[test]
-fn valid_supersedes_chains_and_diamonds_still_append_and_resolve() {
-    let dir = tempfile::tempdir().unwrap();
+fn valid_supersedes_chains_and_diamonds_still_append_and_resolve()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let original = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
@@ -878,17 +847,21 @@ fn valid_supersedes_chains_and_diamonds_still_append_and_resolve() {
     );
     let other = experiment_event(FOURTH, "experiment.run.completed", json!({"count": 9}));
 
-    assert_eq!(ledger.append(&original).unwrap(), AppendOutcome::Appended);
-    assert_eq!(ledger.append(&other).unwrap(), AppendOutcome::Appended);
-    assert_eq!(ledger.append(&chain).unwrap(), AppendOutcome::Appended);
-    assert_eq!(ledger.append(&diamond).unwrap(), AppendOutcome::Appended);
+    assert_eq!(ledger.append(&original)?, AppendOutcome::Appended);
+    assert_eq!(ledger.append(&other)?, AppendOutcome::Appended);
+    assert_eq!(ledger.append(&chain)?, AppendOutcome::Appended);
+    assert_eq!(ledger.append(&diamond)?, AppendOutcome::Appended);
 
-    let (events, _) = ledger.read_recovered().unwrap();
+    let (events, _) = ledger.read_recovered()?;
     assert_eq!(events.len(), 4);
     let effective = resolve_effective(&events);
     assert_eq!(effective.len(), 2);
-    let first_effective = effective.iter().find(|e| e.id == FIRST).unwrap();
+    let first_effective = effective
+        .iter()
+        .find(|e| e.id == FIRST)
+        .ok_or("missing effective event")?;
     assert_eq!(first_effective.data["passed"], 5);
+    Ok(())
 }
 
 /// Lock the ledger from a second in-process handle and return the handle.
@@ -896,37 +869,39 @@ fn valid_supersedes_chains_and_diamonds_still_append_and_resolve() {
 /// A fresh `open` yields its own file description, so its exclusive advisory
 /// lock conflicts with `Ledger`'s operations but not with anything already
 /// open. Dropping the handle releases the lock.
-fn hold_exclusive_lock(path: &std::path::Path) -> std::fs::File {
+fn hold_exclusive_lock(
+    path: &std::path::Path,
+) -> Result<std::fs::File, Box<dyn std::error::Error>> {
     use std::fs::TryLockError;
 
     let handle = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
-        .open(path)
-        .unwrap();
+        .open(path)?;
     match handle.try_lock() {
-        Ok(()) => handle,
+        Ok(()) => Ok(handle),
         Err(TryLockError::WouldBlock) => panic!("second handle should acquire the lock"),
         Err(TryLockError::Error(err)) => panic!("locking failed: {err}"),
     }
 }
 
 #[test]
-fn complete_final_line_missing_only_its_newline_gains_exactly_that_newline() {
-    let dir = tempfile::tempdir().unwrap();
+fn complete_final_line_missing_only_its_newline_gains_exactly_that_newline()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
-    ledger.append(&first).unwrap();
-    ledger.append(&second).unwrap();
+    ledger.append(&first)?;
+    ledger.append(&second)?;
 
-    let clean = fs::read(&path).unwrap();
+    let clean = fs::read(&path)?;
     let mut unterminated = clean.clone();
     unterminated.pop();
-    fs::write(&path, &unterminated).unwrap();
+    fs::write(&path, &unterminated)?;
 
-    let (events, recovery) = ledger.read_recovered().unwrap();
+    let (events, recovery) = ledger.read_recovered()?;
     assert_eq!(events, vec![first, second]);
     assert_eq!(
         recovery,
@@ -935,19 +910,21 @@ fn complete_final_line_missing_only_its_newline_gains_exactly_that_newline() {
             appended_newline: true,
         }
     );
-    assert_eq!(fs::read(&path).unwrap(), clean);
+    assert_eq!(fs::read(&path)?, clean);
+    Ok(())
 }
 
 #[test]
-fn read_recovered_under_contention_refuses_with_locked_label() {
-    let dir = tempfile::tempdir().unwrap();
+fn read_recovered_under_contention_refuses_with_locked_label()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    ledger.append(&first).unwrap();
-    let before = fs::read(&path).unwrap();
+    ledger.append(&first)?;
+    let before = fs::read(&path)?;
 
-    let _holder = hold_exclusive_lock(&path);
+    let _holder = hold_exclusive_lock(&path)?;
     let err = ledger.read_recovered().unwrap_err();
     assert_eq!(err.label, "kaya.ledger.locked");
     assert!(
@@ -955,20 +932,25 @@ fn read_recovered_under_contention_refuses_with_locked_label() {
         "message should name the holder: {}",
         err.message
     );
-    assert!(err.message.contains(path.to_str().unwrap()));
-    assert_eq!(fs::read(&path).unwrap(), before);
+    assert!(
+        err.message
+            .contains(path.to_str().ok_or("path is valid utf8")?)
+    );
+    assert_eq!(fs::read(&path)?, before);
+    Ok(())
 }
 
 #[test]
-fn append_under_contention_refuses_with_locked_label_then_succeeds_after_release() {
-    let dir = tempfile::tempdir().unwrap();
+fn append_under_contention_refuses_with_locked_label_then_succeeds_after_release()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let path = ledger_path(&dir);
     let mut ledger = Ledger::new(&path);
     let first = experiment_event(FIRST, "experiment.run.completed", json!({"passed": 3}));
-    ledger.append(&first).unwrap();
-    let before = fs::read(&path).unwrap();
+    ledger.append(&first)?;
+    let before = fs::read(&path)?;
 
-    let holder = hold_exclusive_lock(&path);
+    let holder = hold_exclusive_lock(&path)?;
     let second = experiment_event(SECOND, "experiment.run.completed", json!({"passed": 4}));
     let err = ledger.append(&second).unwrap_err();
     assert_eq!(err.label, "kaya.ledger.locked");
@@ -977,7 +959,7 @@ fn append_under_contention_refuses_with_locked_label_then_succeeds_after_release
         "message should name the holder: {}",
         err.message
     );
-    assert_eq!(fs::read(&path).unwrap(), before);
+    assert_eq!(fs::read(&path)?, before);
 
     drop(holder);
     // Closing the holder releases its flock, but under parallel test load the
@@ -1002,10 +984,7 @@ fn append_under_contention_refuses_with_locked_label_then_succeeds_after_release
         }
     };
     assert_eq!(appended, AppendOutcome::Appended);
-    let expected = [
-        before,
-        to_line(&second).expect("event data is finite").into_bytes(),
-    ]
-    .concat();
-    assert_eq!(fs::read(&path).unwrap(), expected);
+    let expected = [before, to_line(&second)?.into_bytes()].concat();
+    assert_eq!(fs::read(&path)?, expected);
+    Ok(())
 }

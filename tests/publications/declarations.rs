@@ -47,11 +47,11 @@ fn default_declarations_cover_the_whole_product_vocabulary() {
 }
 
 #[test]
-fn tutorial_is_declared_with_its_spec_admission_row() {
+fn tutorial_is_declared_with_its_spec_admission_row() -> Result<(), Box<dyn std::error::Error>> {
     let tutorial = default_declarations()
         .into_iter()
         .find(|decl| decl.name == "tutorial")
-        .expect("tutorial is a vocabulary product and must be declared");
+        .ok_or("tutorial is a vocabulary product and must be declared")?;
     assert_eq!(
         tutorial.includes.as_slice(),
         &[
@@ -60,6 +60,7 @@ fn tutorial_is_declared_with_its_spec_admission_row() {
         ],
         "tutorial admits its spec exploration rows"
     );
+    Ok(())
 }
 
 #[test]

@@ -20,16 +20,15 @@ use std::fs;
 ///
 /// Counts: 13 words, 3 sentences, 61 letters.
 #[test]
-fn review_ranks_a_clear_document() {
-    let dir = tempfile::tempdir().unwrap();
+fn review_ranks_a_clear_document() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let doc = dir.path().join("doc.md");
     fs::write(
         &doc,
         "Hola mundo. Esto es una prueba simple. Son diez palabras justas aqui dentro.",
-    )
-    .unwrap();
+    )?;
 
-    let output = kaya(&dir).arg("review").arg("doc.md").output().unwrap();
+    let output = kaya(&dir).arg("review").arg("doc.md").output()?;
     assert!(
         output.status.success(),
         "review failed: {}",
@@ -53,11 +52,13 @@ fn review_ranks_a_clear_document() {
     /// Every sentence is < 14 words, so none is ever flagged.
     assert_eq!(data["hard_sentences"], json!(0));
     assert_eq!(data["very_hard_sentences"], json!(0));
+
+    Ok(())
 }
 
 #[test]
-fn review_flags_hard_and_very_hard_sentences() {
-    let dir = tempfile::tempdir().unwrap();
+fn review_flags_hard_and_very_hard_sentences() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let doc = dir.path().join("doc.md");
 
     /// Short sentence: never flagged regardless of letter density.
@@ -67,9 +68,9 @@ fn review_flags_hard_and_very_hard_sentences() {
     /// 20 words x 14 letters: per-sentence ARI = 4.71*14 + 0.5*20 - 21.43 = 54.51 -> 55 (very hard).
     let very_hard = vec!["extraordinario"; 20].join(" ") + ".";
     let text = format!("Hola mundo. {short} {hard} {very_hard}");
-    fs::write(&doc, text).unwrap();
+    fs::write(&doc, text)?;
 
-    let output = kaya(&dir).arg("review").arg("doc.md").output().unwrap();
+    let output = kaya(&dir).arg("review").arg("doc.md").output()?;
     assert!(
         output.status.success(),
         "review failed: {}",
@@ -90,11 +91,13 @@ fn review_flags_hard_and_very_hard_sentences() {
     /// The 10-word letter-heavy sentence stays unflagged; exactly one of each tier.
     assert_eq!(data["hard_sentences"], json!(1));
     assert_eq!(data["very_hard_sentences"], json!(1));
+
+    Ok(())
 }
 
 #[test]
-fn review_ignores_markdown_code_and_links() {
-    let dir = tempfile::tempdir().unwrap();
+fn review_ignores_markdown_code_and_links() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let doc = dir.path().join("doc.md");
     fs::write(
         &doc,
@@ -105,10 +108,9 @@ fn review_ignores_markdown_code_and_links() {
             "codigo sin terminador que si contara explotaria las metricas\n",
             "```\n",
         ),
-    )
-    .unwrap();
+    )?;
 
-    let output = kaya(&dir).arg("review").arg("doc.md").output().unwrap();
+    let output = kaya(&dir).arg("review").arg("doc.md").output()?;
     assert!(output.status.success());
 
     let envelope = parse_envelope(&output);
@@ -124,13 +126,15 @@ fn review_ignores_markdown_code_and_links() {
     assert_eq!(data["grade"], json!(0));
     assert_eq!(data["rank"], json!("clear"));
     assert_eq!(data["reading_time_seconds"], json!(2)); // ceil(6/250*60)
+
+    Ok(())
 }
 
 #[test]
-fn review_without_file_is_a_labeled_error() {
-    let dir = tempfile::tempdir().unwrap();
+fn review_without_file_is_a_labeled_error() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
 
-    let output = kaya(&dir).arg("review").arg("nope.md").output().unwrap();
+    let output = kaya(&dir).arg("review").arg("nope.md").output()?;
     assert_eq!(output.status.code(), Some(1));
 
     let envelope: Value = parse_envelope(&output);
@@ -145,9 +149,11 @@ fn review_without_file_is_a_labeled_error() {
 
     let message = envelope["error"]["message"]
         .as_str()
-        .expect("error envelopes carry a message");
+        .ok_or("error envelopes carry a message")?;
     assert!(
         message.contains("nope.md"),
         "error message must name the document: {message}"
     );
+
+    Ok(())
 }

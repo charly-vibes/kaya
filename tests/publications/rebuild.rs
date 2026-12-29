@@ -55,10 +55,12 @@ fn collect_objects<'a>(value: &'a Value, objects: &mut Vec<&'a Value>) {
 // 7. kaya.publications/Publication tiers — Product and package composed
 /// The project-site declaration over the technical and map facts, built into
 /// both directories; returns both trees.
+type SiteTrees = (BTreeMap<String, Vec<u8>>, BTreeMap<String, Vec<u8>>);
+
 fn build_project_site_twice(
     first: &Path,
     second: &Path,
-) -> (BTreeMap<String, Vec<u8>>, BTreeMap<String, Vec<u8>>) {
+) -> Result<SiteTrees, Box<dyn std::error::Error>> {
     let decls = [
         product("overview", &[OVERVIEW_KIND]),
         product("reference", &[TECH_KIND, MAP_KIND]),
@@ -77,7 +79,7 @@ fn build_project_site_twice(
             ),
         }
     }
-    (read_tree(first), read_tree(second))
+    Ok((read_tree(first)?, read_tree(second)?))
 }
 
 /// The export attributes each fact to its event ids, binds the reader
@@ -126,10 +128,11 @@ fn assert_export_shape(objects: &[&Value]) {
 }
 
 #[test]
-fn markdown_and_export_share_one_source_and_rebuild_identically() {
-    let tmp = TempDir::new().expect("temp dir");
+fn markdown_and_export_share_one_source_and_rebuild_identically()
+-> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let (first, second) = (tmp.path().join("first"), tmp.path().join("second"));
-    let (first_tree, second_tree) = build_project_site_twice(&first, &second);
+    let (first_tree, second_tree) = build_project_site_twice(&first, &second)?;
 
     assert_eq!(
         first_tree.keys().collect::<Vec<_>>(),
@@ -153,14 +156,14 @@ fn markdown_and_export_share_one_source_and_rebuild_identically() {
     }
     assert_eq!(
         first_tree,
-        read_tree(&first),
+        read_tree(&first)?,
         "a rebuild over unchanged inputs leaves every already-written byte in place"
     );
 
-    let pages = markdown(&first_tree);
+    let pages = markdown(&first_tree)?;
     let reference_page = pages
         .get("reference.md")
-        .expect("the reference product page is written");
+        .ok_or("the reference product page is written")?;
     assert!(
         reference_page.contains(MAP_BODY),
         "the reference page carries the research-map body: {reference_page}"
@@ -172,12 +175,12 @@ fn markdown_and_export_share_one_source_and_rebuild_identically() {
 
     let export_bytes = first_tree
         .get("publication.json")
-        .expect("the structured export is written");
-    let export: Value =
-        serde_json::from_slice(export_bytes).expect("the export is a JSON document");
+        .ok_or("the structured export is written")?;
+    let export: Value = serde_json::from_slice(export_bytes)?;
     let mut objects = Vec::new();
     collect_objects(&export, &mut objects);
     assert_export_shape(&objects);
+    Ok(())
 }
 
 /// The project-site declaration and the technical/map documents it composes.
@@ -208,8 +211,8 @@ fn project_site_built(out: &Path) -> kaya::publication::Built {
 }
 
 #[test]
-fn project_site_over_overview_and_reference() {
-    let tmp = TempDir::new().expect("temp dir");
+fn project_site_over_overview_and_reference() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
 
     let built = project_site_built(&out);
@@ -225,7 +228,7 @@ fn project_site_over_overview_and_reference() {
         .pages
         .iter()
         .find(|page| page.name == "reference")
-        .expect("the reference product is emitted");
+        .ok_or("the reference product is emitted")?;
     assert_eq!(
         reference.question,
         Some("what exactly is this"),
@@ -245,7 +248,7 @@ fn project_site_over_overview_and_reference() {
         .omitted
         .iter()
         .find(|entry| entry.name == "overview")
-        .expect("the omission of overview is reported");
+        .ok_or("the omission of overview is reported")?;
     assert_eq!(omitted.reason, "no-backing-document");
     assert!(
         omitted.tier.contains("product"),
@@ -258,33 +261,34 @@ fn project_site_over_overview_and_reference() {
         "no overview page exists without a backing document"
     );
 
-    let pages = markdown(&read_tree(&out));
+    let pages = markdown(&read_tree(&out)?)?;
     let reference_page = pages
         .get("reference.md")
-        .expect("the reference page is written");
+        .ok_or("the reference page is written")?;
     let expected = format!(
         "## Reference\n\nReader question: what exactly is this\n\n\
          ### {TECH_KIND}\n\n{TECH_BODY}\n\n\
          ### {MAP_KIND}\n\n{MAP_BODY}\n\n"
     );
     assert_eq!(
-        block_body(reference_page, "publication.product.reference").trim_end_matches('\n'),
+        block_body(reference_page, "publication.product.reference")?.trim_end_matches('\n'),
         expected.trim_end_matches('\n'),
         "the reference page is the exact product block over its admitted documents"
     );
 
     let package_page = pages
         .get("project-site.md")
-        .expect("the package page is written");
+        .ok_or("the package page is written")?;
     assert_package_member_rows(
         package_page,
         &[
             "- overview \u{2014} unavailable",
             "- [reference](reference.md)",
         ],
-    );
+    )?;
     assert!(
         !package_page.contains(MAP_BODY) && !package_page.contains(TECH_BODY),
         "the package embeds neither product's content: {package_page}"
     );
+    Ok(())
 }

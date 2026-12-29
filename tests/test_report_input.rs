@@ -59,13 +59,12 @@ fn converter() -> PathBuf {
 }
 
 /// Run the converter over `report` and write the result to `out`.
-fn convert(report: &Path, out: &Path) -> std::process::Output {
-    StdCommand::new("python3")
+fn convert(report: &Path, out: &Path) -> Result<std::process::Output, Box<dyn std::error::Error>> {
+    Ok(StdCommand::new("python3")
         .arg(converter())
         .arg(report)
         .arg(out)
-        .output()
-        .expect("python3 must be available to run the converter")
+        .output()?)
 }
 
 mod common;
@@ -73,26 +72,27 @@ mod common;
 use common::{kaya, parse_envelope};
 
 /// Write `body` to `path` under `dir` and return the path.
-fn write(dir: &TempDir, path: &str, body: &str) -> PathBuf {
+fn write(dir: &TempDir, path: &str, body: &str) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let full = dir.path().join(path);
-    fs::write(&full, body).expect("write the fixture");
-    full
+    fs::write(&full, body)?;
+    Ok(full)
 }
 
 /// The converted report's lines, parsed as JSON objects.
-fn report_lines(path: &Path) -> Vec<Value> {
-    let text = fs::read_to_string(path).expect("the converted report is readable");
-    text.lines()
-        .map(|line| {
-            serde_json::from_str(line)
-                .unwrap_or_else(|err| panic!("each line is one JSON object ({err}): {line}"))
-        })
-        .collect()
+fn report_lines(path: &Path) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
+    let text = fs::read_to_string(path)?;
+    let mut lines = Vec::new();
+    for line in text.lines() {
+        let record = serde_json::from_str::<Value>(line)
+            .map_err(|err| format!("each line is one JSON object ({err}): {line}"))?;
+        lines.push(record);
+    }
+    Ok(lines)
 }
 
 /// The `event` of every test record in the converted report, in order.
-fn events(path: &Path) -> Vec<String> {
-    report_lines(path)
+fn events(path: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    Ok(report_lines(path)?
         .iter()
         .map(|record| {
             record["event"]
@@ -100,12 +100,12 @@ fn events(path: &Path) -> Vec<String> {
                 .unwrap_or_else(|| panic!("every record names its event: {record}"))
                 .to_owned()
         })
-        .collect()
+        .collect())
 }
 
 /// The name of every test record in the converted report, in order.
-fn names(path: &Path) -> Vec<String> {
-    report_lines(path)
+fn names(path: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    Ok(report_lines(path)?
         .iter()
         .map(|record| {
             record["name"]
@@ -113,29 +113,29 @@ fn names(path: &Path) -> Vec<String> {
                 .unwrap_or_else(|| panic!("every record names its test: {record}"))
                 .to_owned()
         })
-        .collect()
+        .collect())
 }
 
 #[test]
-fn conversion_names_every_test_and_its_outcome() {
-    let dir = tempfile::tempdir().expect("temp workspace");
-    let report = write(&dir, "junit.xml", JUNIT_REPORT);
+fn conversion_names_every_test_and_its_outcome() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let report = write(&dir, "junit.xml", JUNIT_REPORT)?;
     let out = dir.path().join(REPORT_PATH);
 
-    let output = convert(&report, &out);
+    let output = convert(&report, &out)?;
 
     assert!(
         output.status.success(),
         "the converter must succeed on a well-formed report; stderr: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let lines = report_lines(&out);
+    let lines = report_lines(&out)?;
     assert_eq!(lines.len(), 4, "one record per test case: {lines:?}");
     for record in &lines {
         assert_eq!(record["type"], "test");
     }
     assert_eq!(
-        names(&out),
+        names(&out)?,
         vec![
             "fixture-project::basic::test_passes",
             "fixture-project::basic::test_fails",
@@ -146,51 +146,52 @@ fn conversion_names_every_test_and_its_outcome() {
          the way libtest qualifies its own names"
     );
     assert_eq!(
-        events(&out),
+        events(&out)?,
         vec!["ok", "failed", "failed", "ignored"],
         "the outcome element names the result: a failure and an error both fail, \
          a skipped test is ignored"
     );
+    Ok(())
 }
 
 /// One `kaya import test` over the converted report, asserted successful,
 /// returning the parsed envelope.
-fn import_test_report(dir: &TempDir) -> Value {
+fn import_test_report(dir: &TempDir) -> Result<Value, Box<dyn std::error::Error>> {
     let imported = kaya(dir)
         .args(["import", "test", "--report", REPORT_PATH])
-        .output()
-        .expect("kaya runs");
+        .output()?;
     assert!(
         imported.status.success(),
         "the import must succeed; stderr: {}",
         String::from_utf8_lossy(&imported.stderr)
     );
-    parse_envelope(&imported)
+    Ok(parse_envelope(&imported))
 }
 
 #[test]
-fn converted_report_imports_once_and_dedupes_the_second_time() {
-    let dir = tempfile::tempdir().expect("temp workspace");
-    let report = write(&dir, "junit.xml", JUNIT_REPORT);
+fn converted_report_imports_once_and_dedupes_the_second_time()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let report = write(&dir, "junit.xml", JUNIT_REPORT)?;
     let out = dir.path().join(REPORT_PATH);
-    let converted = convert(&report, &out);
+    let converted = convert(&report, &out)?;
     assert!(
         converted.status.success(),
         "the converter must succeed; stderr: {}",
         String::from_utf8_lossy(&converted.stderr)
     );
 
-    let init = kaya(&dir).arg("init").output().expect("kaya runs");
+    let init = kaya(&dir).arg("init").output()?;
     assert!(init.status.success(), "init must succeed");
 
-    let first = import_test_report(&dir);
+    let first = import_test_report(&dir)?;
     assert_eq!(first["ok"], Value::Bool(true));
     assert_eq!(first["data"]["source"], "test-runner");
     assert_eq!(first["data"]["events"], 1, "one run is one event");
     assert_eq!(first["data"]["appended"], 1);
     assert_eq!(first["data"]["duplicates"], 0);
 
-    let second = import_test_report(&dir);
+    let second = import_test_report(&dir)?;
     assert_eq!(
         second["data"]["appended"], 0,
         "the same report adds no second event: {second}"
@@ -202,28 +203,27 @@ fn converted_report_imports_once_and_dedupes_the_second_time() {
 
     // The counted outcomes reach the record: one passed, two failed, one
     // ignored.
-    let ledger =
-        fs::read_to_string(dir.path().join(".kaya/ledger.jsonl")).expect("the ledger is readable");
+    let ledger = fs::read_to_string(dir.path().join(".kaya/ledger.jsonl"))?;
     assert_eq!(
         ledger.lines().count(),
         1,
         "the ledger holds exactly one run event: {ledger}"
     );
-    let event: Value = serde_json::from_str(ledger.lines().next().expect("one line"))
-        .expect("the ledger line is one JSON event");
+    let event: Value = serde_json::from_str(ledger.lines().next().ok_or("one line")?)?;
     assert_eq!(event["data"]["passed"], 1);
     assert_eq!(event["data"]["failed"], 2);
     assert_eq!(event["data"]["ignored"], 1);
     assert_eq!(event["data"]["total"], 4);
+    Ok(())
 }
 
 #[test]
-fn malformed_report_is_refused_and_writes_nothing() {
-    let dir = tempfile::tempdir().expect("temp workspace");
-    let report = write(&dir, "junit.xml", MALFORMED_REPORT);
+fn malformed_report_is_refused_and_writes_nothing() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let report = write(&dir, "junit.xml", MALFORMED_REPORT)?;
     let out = dir.path().join(REPORT_PATH);
 
-    let output = convert(&report, &out);
+    let output = convert(&report, &out)?;
 
     assert!(
         !output.status.success(),
@@ -240,15 +240,16 @@ fn malformed_report_is_refused_and_writes_nothing() {
         stderr.contains("junit.xml"),
         "the refusal names the report it could not read: {stderr}"
     );
+    Ok(())
 }
 
 #[test]
-fn a_document_with_no_test_cases_is_refused() {
-    let dir = tempfile::tempdir().expect("temp workspace");
-    let report = write(&dir, "not-a-report.xml", NOT_A_REPORT);
+fn a_document_with_no_test_cases_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let report = write(&dir, "not-a-report.xml", NOT_A_REPORT)?;
     let out = dir.path().join(REPORT_PATH);
 
-    let output = convert(&report, &out);
+    let output = convert(&report, &out)?;
 
     assert!(
         !output.status.success(),
@@ -265,24 +266,26 @@ fn a_document_with_no_test_cases_is_refused() {
         stderr.contains("not-a-report.xml"),
         "the refusal names the document it refused: {stderr}"
     );
+    Ok(())
 }
 
 #[test]
-fn a_refused_conversion_leaves_the_previous_report_intact() {
-    let dir = tempfile::tempdir().expect("temp workspace");
-    let good = write(&dir, "junit.xml", JUNIT_REPORT);
+fn a_refused_conversion_leaves_the_previous_report_intact() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = tempfile::tempdir()?;
+    let good = write(&dir, "junit.xml", JUNIT_REPORT)?;
     let out = dir.path().join(REPORT_PATH);
 
-    let first = convert(&good, &out);
+    let first = convert(&good, &out)?;
     assert!(
         first.status.success(),
         "the first conversion must succeed; stderr: {}",
         String::from_utf8_lossy(&first.stderr)
     );
-    let before = fs::read(&out).expect("the first report is readable");
+    let before = fs::read(&out)?;
 
-    let bad = write(&dir, "broken.xml", MALFORMED_REPORT);
-    let second = convert(&bad, &out);
+    let bad = write(&dir, "broken.xml", MALFORMED_REPORT)?;
+    let second = convert(&bad, &out)?;
 
     assert!(
         !second.status.success(),
@@ -290,9 +293,10 @@ fn a_refused_conversion_leaves_the_previous_report_intact() {
         String::from_utf8_lossy(&second.stdout)
     );
     assert_eq!(
-        fs::read(&out).expect("the previous report is readable"),
+        fs::read(&out)?,
         before,
         "a refused conversion leaves the previous report byte-identical, so a \
          later import never records a half-written run"
     );
+    Ok(())
 }

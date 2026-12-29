@@ -16,10 +16,10 @@ fn required_entries(envelope: &Value) -> Vec<Value> {
 /// the evidence ids the block cites.
 
 #[test]
-fn check_required_source_turu_absent() {
-    let fixture = Fixture::new();
+fn check_required_source_turu_absent() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
 
-    let output = fixture.output(&["check", "--require-source", "turu"]);
+    let output = fixture.output(&["check", "--require-source", "turu"])?;
 
     assert_eq!(
         exit_code(&output),
@@ -42,16 +42,16 @@ fn check_required_source_turu_absent() {
         })],
         "the report names the absent turu source and its reason: {envelope}"
     );
+    Ok(())
 }
 
 #[test]
-fn check_required_source_turu_satisfied() {
-    let fixture = Fixture::new();
+fn check_required_source_turu_satisfied() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
     let root = fixture.root();
 
-    record_with_turu_source(root);
-
-    let output = fixture.output(&["check", "--require-source", "turu"]);
+    record_with_turu_source(root)?;
+    let output = fixture.output(&["check", "--require-source", "turu"])?;
 
     assert_eq!(
         exit_code(&output),
@@ -65,13 +65,14 @@ fn check_required_source_turu_satisfied() {
         required_entries(&envelope).is_empty(),
         "the satisfied requirement reports no unmet item: {envelope}"
     );
+    Ok(())
 }
 
 #[test]
-fn check_required_kind_omitted() {
-    let fixture = Fixture::new();
+fn check_required_kind_omitted() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
 
-    let output = fixture.output(&["check", "--require-kind", "understanding.decision-record"]);
+    let output = fixture.output(&["check", "--require-kind", "understanding.decision-record"])?;
 
     assert_eq!(
         exit_code(&output),
@@ -99,15 +100,16 @@ fn check_required_kind_omitted() {
         })],
         "the report names the omitted kind and its reason: {envelope}"
     );
+    Ok(())
 }
 
 #[test]
-fn check_required_absent_kind() {
-    let fixture = Fixture::new();
+fn check_required_absent_kind() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
 
     // `bogus.kind` is a well-formed dotted name no planner ever emits or
     // omits, so it is neither satisfied nor a family with no records.
-    let output = fixture.output(&["check", "--require-kind", "bogus.kind"]);
+    let output = fixture.output(&["check", "--require-kind", "bogus.kind"])?;
 
     assert_eq!(
         exit_code(&output),
@@ -136,13 +138,14 @@ fn check_required_absent_kind() {
         })],
         "a kind no planner names is absent rather than omitted: {envelope}"
     );
+    Ok(())
 }
 
 #[test]
-fn check_required_source_absent() {
-    let fixture = Fixture::new();
+fn check_required_source_absent() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
 
-    let output = fixture.output(&["check", "--require-source", "test-runner"]);
+    let output = fixture.output(&["check", "--require-source", "test-runner"])?;
 
     assert_eq!(
         exit_code(&output),
@@ -168,7 +171,7 @@ fn check_required_source_absent() {
 
     // A requirement outside the canonical vocabulary is a usage failure, not
     // a finding: the check never runs, so it reports nothing to enforce.
-    let unknown = fixture.output(&["check", "--require-source", "charly"]);
+    let unknown = fixture.output(&["check", "--require-source", "charly"])?;
     assert_eq!(
         exit_code(&unknown),
         2,
@@ -194,7 +197,7 @@ fn check_required_source_absent() {
     );
 
     // A kind that is not a dotted `family.kind` name is refused the same way.
-    let malformed = fixture.output(&["check", "--require-kind", "decision-record"]);
+    let malformed = fixture.output(&["check", "--require-kind", "decision-record"])?;
     assert_eq!(
         exit_code(&malformed),
         2,
@@ -218,11 +221,12 @@ fn check_required_source_absent() {
         envelope["data"].is_null(),
         "a usage failure reports no findings: {envelope}"
     );
+    Ok(())
 }
 
 #[test]
-fn check_required_items() {
-    let fixture = Fixture::new();
+fn check_required_items() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
 
     let output = fixture.output(&[
         "check",
@@ -230,7 +234,7 @@ fn check_required_items() {
         "understanding.decision-record",
         "--require-source",
         "test-runner",
-    ]);
+    ])?;
 
     assert_eq!(
         exit_code(&output),
@@ -266,11 +270,12 @@ fn check_required_items() {
         })),
         "the absent required source is named with its reason: {envelope}"
     );
+    Ok(())
 }
 
 #[test]
-fn check_required_satisfied_and_repeated() {
-    let fixture = Fixture::new();
+fn check_required_satisfied_and_repeated() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
 
     // The seed emits `orientation.research-map` and holds model events, so
     // asking twice for the same satisfied sources stays one clean verdict:
@@ -283,7 +288,7 @@ fn check_required_satisfied_and_repeated() {
         "model",
         "--require-source",
         "model",
-    ]);
+    ])?;
 
     assert_eq!(
         exit_code(&output),
@@ -307,4 +312,5 @@ fn check_required_satisfied_and_repeated() {
         Vec::<Value>::new(),
         "satisfied and repeated requirements report nothing: {envelope}"
     );
+    Ok(())
 }

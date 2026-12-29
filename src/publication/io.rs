@@ -71,24 +71,26 @@ mod write_atomic_tests {
     /// file a concurrent build (or any writer) left there survives the
     /// write, because staging happens at a uniquely named sibling instead.
     #[test]
-    fn staging_never_uses_the_fixed_tmp_sibling() {
-        let dir = tempfile::tempdir().unwrap();
+    fn staging_never_uses_the_fixed_tmp_sibling() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
         let target = dir.path().join("index.md");
-        fs::write(&target, b"old").unwrap();
+        fs::write(&target, b"old")?;
         let fixed_tmp = dir.path().join("index.md.tmp");
-        fs::write(&fixed_tmp, b"sentinel").unwrap();
+        fs::write(&fixed_tmp, b"sentinel")?;
 
-        write_atomic(&target, b"new").unwrap();
+        write_atomic(&target, b"new")?;
 
         assert_eq!(
-            fs::read_to_string(&target).unwrap(),
+            fs::read_to_string(&target)?,
             "new",
             "the write itself still lands atomically"
         );
         assert_eq!(
-            fs::read_to_string(&fixed_tmp).unwrap(),
+            fs::read_to_string(&fixed_tmp)?,
             "sentinel",
             "a writer occupying the fixed .tmp sibling must not be clobbered"
         );
+
+        Ok(())
     }
 }

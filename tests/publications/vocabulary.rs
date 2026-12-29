@@ -115,15 +115,16 @@ fn assert_questions_and_admissions_pinned() {
 }
 
 #[test]
-fn tier_resolved_for_every_name_and_unknown_refused() {
+fn tier_resolved_for_every_name_and_unknown_refused() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(
-        kind_label(resolve_name("overview").expect("overview resolves").0),
+        kind_label(resolve_name("overview")?.0),
         "product",
         "a vocabulary name resolves to its tier"
     );
     assert_every_name_resolves();
     assert_unknown_names_refused();
     assert_questions_and_admissions_pinned();
+    Ok(())
 }
 
 // 1b. kaya.publications/Reader-question binding — the admission table is fixed
@@ -156,10 +157,10 @@ fn admission_table_is_pinned_for_every_product() {
 
 // 2. kaya.publications.inadmissible_refused
 #[test]
-fn inadmissible_inclusion_is_refused() {
-    let tmp = TempDir::new().expect("temp dir");
+fn inadmissible_inclusion_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
-    fs::create_dir(&out).expect("output directory");
+    fs::create_dir(&out)?;
 
     let decls = [product("faq", &[FINDINGS_KIND, SPEC_KIND])];
     let docs = documents(&[
@@ -204,15 +205,16 @@ fn inadmissible_inclusion_is_refused() {
     }
 
     assert!(!out.join("faq.md").exists(), "no page is written");
-    assert_no_writes(&out);
+    assert_no_writes(&out)?;
+    Ok(())
 }
 
 // 3. kaya.publications/Publication tiers — Package cannot list a family
 #[test]
-fn package_cannot_list_a_family() {
-    let tmp = TempDir::new().expect("temp dir");
+fn package_cannot_list_a_family() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
-    fs::create_dir(&out).expect("output directory");
+    fs::create_dir(&out)?;
 
     let decls = [package("project-site", &["exploration.experiment-record"])];
     let docs = documents(&[(OVERVIEW_KIND, OVERVIEW_BODY, &["evt-1"])]);
@@ -238,7 +240,8 @@ fn package_cannot_list_a_family() {
         error.message
     );
 
-    assert_no_writes(&out);
+    assert_no_writes(&out)?;
+    Ok(())
 }
 
 // 4. kaya.publications.fact_once

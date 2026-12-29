@@ -14,15 +14,15 @@ use kaya::publication::{Documents, build, read_documents};
 use crate::common::*;
 
 #[test]
-fn partial_includes_render_only_present_kinds() {
-    let tmp = TempDir::new().expect("temp dir");
+fn partial_includes_render_only_present_kinds() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
     let decls = [product("reference", &[TECH_KIND, MAP_KIND])];
     let docs = documents(&[(MAP_KIND, MAP_BODY, &["evt-map"])]);
 
-    build(&decls, &docs, &out).expect("a partially backed product still builds");
-    let page = fs::read_to_string(out.join("reference.md")).expect("the page is written");
-    let body = block_body(&page, "publication.product.reference");
+    build(&decls, &docs, &out)?;
+    let page = fs::read_to_string(out.join("reference.md"))?;
+    let body = block_body(&page, "publication.product.reference")?;
 
     assert!(
         body.contains(&format!("### {MAP_KIND}")),
@@ -37,23 +37,24 @@ fn partial_includes_render_only_present_kinds() {
         1,
         "no empty heading is left for an absent kind: {body}"
     );
+    Ok(())
 }
 
 // 21. kaya.publications.fact_once — a duplicated include renders once
 #[test]
-fn duplicate_include_renders_the_body_once() {
-    let tmp = TempDir::new().expect("temp dir");
+fn duplicate_include_renders_the_body_once() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
     let decls = [product("reference", &[MAP_KIND, MAP_KIND])];
     let docs = documents(&[(MAP_KIND, MAP_BODY, &["evt-map"])]);
 
-    let built = build(&decls, &docs, &out).expect("the duplicated include still builds");
+    let built = build(&decls, &docs, &out)?;
     assert!(
         built.pages.iter().any(|page| page.name == "reference"),
         "the reference product is emitted"
     );
-    let page = fs::read_to_string(out.join("reference.md")).expect("the page is written");
-    let body = block_body(&page, "publication.product.reference");
+    let page = fs::read_to_string(out.join("reference.md"))?;
+    let body = block_body(&page, "publication.product.reference")?;
     assert_eq!(
         body.matches(&format!("### {MAP_KIND}")).count(),
         1,
@@ -64,12 +65,13 @@ fn duplicate_include_renders_the_body_once() {
         1,
         "the duplicated include renders its body once: {body}"
     );
+    Ok(())
 }
 
 // 22. kaya.publications.format_attribution — exact export shape
 /// The understanding document with one findings and one decision block,
 /// read back as compiled documents.
-fn understanding_docs(research: &Path) -> Documents {
+fn understanding_docs(research: &Path) -> Result<Documents, Box<dyn std::error::Error>> {
     let findings = format!(
         "<!-- kaya:begin generated:{FINDINGS_KIND} -->\n\
          ### Findings\n\n\
@@ -82,13 +84,12 @@ fn understanding_docs(research: &Path) -> Documents {
          - kaya/Decision/d-ship-cache \u{2014} {DECISION_BODY}\n\
          <!-- kaya:end generated:{DECISION_KIND} -->\n"
     );
-    fs::create_dir_all(research).expect("research tree is creatable");
+    fs::create_dir_all(research)?;
     fs::write(
         research.join("understanding.md"),
         format!("# Understanding\n\n{findings}\n{decision}"),
-    )
-    .expect("understanding is writable");
-    read_documents(research).expect("the compiled documents are readable")
+    )?;
+    Ok(read_documents(research)?)
 }
 
 /// Each fact body renders once, on the concept page; every later product page
@@ -116,10 +117,11 @@ fn assert_rendered_once_per_page(pages: &BTreeMap<String, String>) {
     }
 }
 #[test]
-fn understanding_document_backs_concept_faq_and_troubleshooting_once() {
-    let tmp = TempDir::new().expect("temp dir");
+fn understanding_document_backs_concept_faq_and_troubleshooting_once()
+-> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let research = tmp.path().join("research");
-    let docs = understanding_docs(&research);
+    let docs = understanding_docs(&research)?;
 
     let kinds: Vec<&str> = docs.0.keys().map(String::as_str).collect();
     assert_eq!(
@@ -154,14 +156,14 @@ fn understanding_document_backs_concept_faq_and_troubleshooting_once() {
         product("faq", &[FINDINGS_KIND, DECISION_KIND]),
         product("troubleshooting", &[FINDINGS_KIND]),
     ];
-    let built = build(&decls, &docs, &out).expect("the understanding products must build");
+    let built = build(&decls, &docs, &out)?;
     assert!(
         built.omitted.is_empty(),
         "every declared product has an admissible backing document: {:?}",
         built.omitted
     );
 
-    let pages = markdown(&read_tree(&out));
+    let pages = markdown(&read_tree(&out)?)?;
     for name in ["concept.md", "faq.md", "troubleshooting.md"] {
         assert!(
             pages.contains_key(name),
@@ -182,13 +184,14 @@ fn understanding_document_backs_concept_faq_and_troubleshooting_once() {
         !troubleshooting.contains(DECISION_BODY),
         "troubleshooting admits no decision record: {troubleshooting}"
     );
+    Ok(())
 }
 
 #[test]
-fn publication_page_with_a_misspelled_block_is_refused() {
-    let tmp = TempDir::new().expect("temp dir");
+fn publication_page_with_a_misspelled_block_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
-    fs::create_dir(&out).expect("output directory");
+    fs::create_dir(&out)?;
 
     let stale = "publication.produkt.reference";
     let page = format!(
@@ -197,13 +200,14 @@ fn publication_page_with_a_misspelled_block_is_refused() {
          <!-- kaya:end generated:{stale} -->\n"
     );
     let page_path = out.join("reference.md");
-    fs::write(&page_path, &page).expect("the page is writable");
+    fs::write(&page_path, &page)?;
 
     let decls = [product("reference", &[MAP_KIND])];
     let docs = documents(&[(MAP_KIND, MAP_BODY, &["evt-map"])]);
 
-    let error = build(&decls, &docs, &out)
-        .expect_err("a page outside the publication vocabulary is refused");
+    let Err(error) = build(&decls, &docs, &out) else {
+        panic!("a page outside the publication vocabulary is refused")
+    };
     assert_eq!(
         error.label, "kaya.publications.block_vocabulary",
         "a block outside the publication vocabulary is a labeled refusal: {}",
@@ -220,17 +224,18 @@ fn publication_page_with_a_misspelled_block_is_refused() {
         error.message
     );
     assert_eq!(
-        fs::read_to_string(&page_path).expect("the page is readable"),
+        fs::read_to_string(&page_path)?,
         page,
         "a refused build leaves the page byte-identical"
     );
+    Ok(())
 }
 
 #[test]
-fn publication_page_with_a_document_block_is_refused() {
-    let tmp = TempDir::new().expect("temp dir");
+fn publication_page_with_a_document_block_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
-    fs::create_dir(&out).expect("output directory");
+    fs::create_dir(&out)?;
 
     let foreign = MAP_KIND;
     let page = format!(
@@ -239,13 +244,14 @@ fn publication_page_with_a_document_block_is_refused() {
          <!-- kaya:end generated:{foreign} -->\n"
     );
     let page_path = out.join("reference.md");
-    fs::write(&page_path, &page).expect("the page is writable");
+    fs::write(&page_path, &page)?;
 
     let decls = [product("reference", &[MAP_KIND])];
     let docs = documents(&[(MAP_KIND, MAP_BODY, &["evt-map"])]);
 
-    let error = build(&decls, &docs, &out)
-        .expect_err("a research document block inside a publication page is refused");
+    let Err(error) = build(&decls, &docs, &out) else {
+        panic!("a research document block inside a publication page is refused")
+    };
     assert_eq!(
         error.label, "kaya.publications.block_vocabulary",
         "a document-vocabulary block in a publication page is refused: {}",
@@ -257,17 +263,19 @@ fn publication_page_with_a_document_block_is_refused() {
         error.message
     );
     assert_eq!(
-        fs::read_to_string(&page_path).expect("the page is readable"),
+        fs::read_to_string(&page_path)?,
         page,
         "a refused build leaves the page byte-identical"
     );
+    Ok(())
 }
 
 #[test]
-fn publication_page_with_a_name_outside_its_tier_is_refused() {
-    let tmp = TempDir::new().expect("temp dir");
+fn publication_page_with_a_name_outside_its_tier_is_refused()
+-> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
-    fs::create_dir(&out).expect("output directory");
+    fs::create_dir(&out)?;
 
     // "glossary" is a collection name, so it does not belong under the product
     // tier: the vocabulary is tier-scoped, not a flat name list.
@@ -278,13 +286,14 @@ fn publication_page_with_a_name_outside_its_tier_is_refused() {
          <!-- kaya:end generated:{wrong_tier} -->\n"
     );
     let page_path = out.join("reference.md");
-    fs::write(&page_path, &page).expect("the page is writable");
+    fs::write(&page_path, &page)?;
 
     let decls = [product("reference", &[MAP_KIND])];
     let docs = documents(&[(MAP_KIND, MAP_BODY, &["evt-map"])]);
 
-    let error =
-        build(&decls, &docs, &out).expect_err("a name outside the tier's vocabulary is refused");
+    let Err(error) = build(&decls, &docs, &out) else {
+        panic!("a name outside the tier's vocabulary is refused")
+    };
     assert_eq!(
         error.label, "kaya.publications.block_vocabulary",
         "a name outside the tier vocabulary is refused: {}",
@@ -295,4 +304,5 @@ fn publication_page_with_a_name_outside_its_tier_is_refused() {
         "the refusal names the offending block: {}",
         error.message
     );
+    Ok(())
 }

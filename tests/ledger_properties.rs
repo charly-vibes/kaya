@@ -264,7 +264,7 @@ fn append_byte_monotonicity(tc: TestCase) {
             .max_size(20),
     );
 
-    let dir = TempDir::new().unwrap();
+    let dir = TempDir::new().unwrap_or_else(|error| panic!("tempdir: {error}"));
     let path = dir.path().join("ledger.jsonl");
     let mut ledger = Ledger::new(&path);
 
@@ -282,7 +282,9 @@ fn append_byte_monotonicity(tc: TestCase) {
                 let event = observation(&format!("EVT{fresh:03}"), passed);
                 fresh += 1;
                 assert_eq!(
-                    ledger.append(&event).unwrap(),
+                    ledger
+                        .append(&event)
+                        .unwrap_or_else(|error| panic!("append must succeed: {error}")),
                     AppendOutcome::Appended,
                     "a fresh event must append"
                 );
@@ -293,7 +295,9 @@ fn append_byte_monotonicity(tc: TestCase) {
                 let index = ((draw >> 2) as usize) % stored.len();
                 let replay = stored[index].clone();
                 assert_eq!(
-                    ledger.append(&replay).unwrap(),
+                    ledger
+                        .append(&replay)
+                        .unwrap_or_else(|error| panic!("append must succeed: {error}")),
                     AppendOutcome::Duplicate,
                     "a byte-identical replay must be acknowledged as a duplicate"
                 );
@@ -321,7 +325,9 @@ fn append_byte_monotonicity(tc: TestCase) {
                 sibling.id = format!("EVT{fresh:03}");
                 fresh += 1;
                 assert_eq!(
-                    ledger.append(&sibling).unwrap(),
+                    ledger
+                        .append(&sibling)
+                        .unwrap_or_else(|error| panic!("append must succeed: {error}")),
                     AppendOutcome::Appended,
                     "a near-duplicate with a fresh id must append"
                 );
@@ -332,12 +338,17 @@ fn append_byte_monotonicity(tc: TestCase) {
             _ => {
                 let event = observation(&format!("EVT{fresh:03}"), passed);
                 fresh += 1;
-                assert_eq!(ledger.append(&event).unwrap(), AppendOutcome::Appended);
+                assert_eq!(
+                    ledger
+                        .append(&event)
+                        .unwrap_or_else(|error| panic!("append must succeed: {error}")),
+                    AppendOutcome::Appended
+                );
                 stored.push(event);
             }
         }
 
-        let after = fs::read(&path).unwrap();
+        let after = fs::read(&path).unwrap_or_else(|error| panic!("ledger readable: {error}"));
         // Prefix-monotone: bytes never change, only grow at the end.
         assert!(
             after.starts_with(&before),
@@ -347,7 +358,11 @@ fn append_byte_monotonicity(tc: TestCase) {
         // the events stored so far — whole canonical lines only.
         let canonical: Vec<u8> = stored
             .iter()
-            .flat_map(|event| to_line(event).expect("event data is finite").into_bytes())
+            .flat_map(|event| {
+                to_line(event)
+                    .unwrap_or_else(|error| panic!("event data is finite: {error}"))
+                    .into_bytes()
+            })
             .collect();
         assert_eq!(
             after, canonical,
@@ -361,7 +376,9 @@ fn append_byte_monotonicity(tc: TestCase) {
 
     // Round-trip: a recovered read serves exactly the stored events with no
     // repair, confirming the appended lines are the whole truth.
-    let (events, recovery) = ledger.read_recovered().unwrap();
+    let (events, recovery) = ledger
+        .read_recovered()
+        .unwrap_or_else(|error| panic!("recovered read: {error}"));
     assert_eq!(
         recovery,
         Recovery::default(),

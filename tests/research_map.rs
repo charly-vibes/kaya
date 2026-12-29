@@ -13,6 +13,8 @@ use kaya::projection::report::{Kind, LABEL_LEGACY_BLOCK};
 use serde_json::{Value, json};
 use tempfile::tempdir;
 
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
 /// One row per declared edge in [`edge_graph`], in canonical sort order.
 const EDGE_ROWS: [&str; 4] = [
     "- p/Finding/f1 (It follows) -[challenges]-> p/Hypothesis/h1 (It holds)",
@@ -21,18 +23,18 @@ const EDGE_ROWS: [&str; 4] = [
     "- p/Run/r1 (Try it) -[supports]-> p/Hypothesis/h1 (It holds)",
 ];
 
-fn graph_of(nodes: &[(&str, EntityType, Value)]) -> Graph {
+fn graph_of(nodes: &[(&str, EntityType, Value)]) -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     for (id, entity, attributes) in nodes {
         builder
             .entity(*id, *entity, attributes.clone())
-            .expect("test node must be admitted");
+            .map_err(|error| format!("test node must be admitted: {error}"))?;
     }
-    builder.build().expect("test graph must build")
+    Ok(builder.build()?)
 }
 
 /// A graph carrying one edge of every relationship kind the map must render.
-fn edge_graph() -> Graph {
+fn edge_graph() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     for (id, entity, title) in [
         ("p/Run/r1", EntityType::Run, "Try it"),
@@ -43,7 +45,7 @@ fn edge_graph() -> Graph {
     ] {
         builder
             .entity(id, entity, json!({"title": title}))
-            .expect("test node must be admitted");
+            .map_err(|error| format!("test node must be admitted: {error}"))?;
     }
     for (relationship, from, to) in [
         (Relationship::Supports, "p/Run/r1", "p/Hypothesis/h1"),
@@ -53,18 +55,18 @@ fn edge_graph() -> Graph {
     ] {
         builder
             .relationship(relationship, from, to)
-            .expect("relationship direction follows the grammar");
+            .map_err(|error| format!("relationship direction follows the grammar: {error}"))?;
     }
-    builder.build().expect("test graph must build")
+    Ok(builder.build()?)
 }
 
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).expect("projection file must be readable")
+fn read(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    Ok(fs::read_to_string(path)?)
 }
 
 /// The bytes of the generated research-map block, between its markers.
-fn body_of(path: &Path) -> String {
-    let document = read(path);
+fn body_of(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    let document = read(path)?;
     let begin = format!("{BEGIN_PREFIX}{RESEARCH_MAP_BLOCK} -->\n");
     let end = format!("<!-- kaya:end generated:{RESEARCH_MAP_BLOCK} -->");
     let start = document.find(&begin).unwrap_or_else(|| {
@@ -73,7 +75,7 @@ fn body_of(path: &Path) -> String {
     let stop = document[start..].find(&end).unwrap_or_else(|| {
         panic!("the {RESEARCH_MAP_BLOCK} block must be terminated; document:\n{document}")
     }) + start;
-    document[start..stop].to_owned()
+    Ok(document[start..stop].to_owned())
 }
 
 /// The rows `- …` of one `### <heading>` section of the rendered block.
@@ -91,13 +93,13 @@ fn section(body: &str, heading: &str) -> Vec<String> {
 }
 
 #[test]
-fn every_declared_edge_renders_once_with_both_endpoints_and_type() {
-    let dir = tempdir().unwrap();
+fn every_declared_edge_renders_once_with_both_endpoints_and_type() -> TestResult {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
 
-    build(&edge_graph(), &path, 4).expect("the research map must build");
+    build(&edge_graph()?, &path, 4)?;
 
-    let body = body_of(&path);
+    let body = body_of(&path)?;
     let rows = section(&body, "### Relationships");
     assert_eq!(
         rows.len(),
@@ -124,11 +126,12 @@ fn every_declared_edge_renders_once_with_both_endpoints_and_type() {
         !body.contains("### Isolated"),
         "every node here is an edge endpoint, so no Isolated section may render; body:\n{body}"
     );
+    Ok(())
 }
 
 #[test]
-fn relationship_rows_are_sorted_and_deduplicated() {
-    let dir = tempdir().unwrap();
+fn relationship_rows_are_sorted_and_deduplicated() -> TestResult {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let mut builder = GraphBuilder::new();
     for (id, entity, title) in [
@@ -140,7 +143,7 @@ fn relationship_rows_are_sorted_and_deduplicated() {
     ] {
         builder
             .entity(id, entity, json!({"title": title}))
-            .expect("test node must be admitted");
+            .map_err(|error| format!("test node must be admitted: {error}"))?;
     }
     // Declared out of canonical order, with the same triple repeated
     // non-adjacently: the renderer must sort and collapse it.
@@ -153,18 +156,18 @@ fn relationship_rows_are_sorted_and_deduplicated() {
     ] {
         builder
             .relationship(relationship, from, to)
-            .expect("relationship direction follows the grammar");
+            .map_err(|error| format!("relationship direction follows the grammar: {error}"))?;
     }
-    let graph = builder.build().expect("test graph must build");
+    let graph = builder.build()?;
     assert_eq!(
         graph.edges().len(),
         5,
         "the graph keeps both assertions of the same triple"
     );
 
-    build(&graph, &path, 5).expect("the research map must build");
+    build(&graph, &path, 5)?;
 
-    let body = body_of(&path);
+    let body = body_of(&path)?;
     assert_eq!(
         section(&body, "### Relationships"),
         vec![
@@ -179,11 +182,12 @@ fn relationship_rows_are_sorted_and_deduplicated() {
         body.contains("_5 nodes from 5 events._"),
         "the repeated triple does not inflate the distinct node count; body:\n{body}"
     );
+    Ok(())
 }
 
 #[test]
-fn self_edge_renders_once_and_node_is_not_isolated() {
-    let dir = tempdir().unwrap();
+fn self_edge_renders_once_and_node_is_not_isolated() -> TestResult {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let mut builder = GraphBuilder::new();
     builder
@@ -192,15 +196,15 @@ fn self_edge_renders_once_and_node_is_not_isolated() {
             EntityType::Hypothesis,
             json!({"title": "It holds"}),
         )
-        .expect("test node must be admitted");
+        .map_err(|error| format!("test node must be admitted: {error}"))?;
     builder
         .relationship(Relationship::Supports, "p/Hypothesis/h1", "p/Hypothesis/h1")
-        .expect("supports is free-direction, so a self edge is legal");
-    let graph = builder.build().expect("test graph must build");
+        .map_err(|error| format!("supports is free-direction, so a self edge is legal: {error}"))?;
+    let graph = builder.build()?;
 
-    build(&graph, &path, 1).expect("the research map must build");
+    build(&graph, &path, 1)?;
 
-    let body = body_of(&path);
+    let body = body_of(&path)?;
     let row = "- p/Hypothesis/h1 (It holds) -[supports]-> p/Hypothesis/h1 (It holds)";
     assert_eq!(
         section(&body, "### Relationships"),
@@ -220,17 +224,18 @@ fn self_edge_renders_once_and_node_is_not_isolated() {
         body.contains("_1 nodes from 1 events._"),
         "the self edge's node is counted once; body:\n{body}"
     );
+    Ok(())
 }
 
 #[test]
-fn empty_graph_renders_only_the_count_line() {
-    let dir = tempdir().unwrap();
+fn empty_graph_renders_only_the_count_line() -> TestResult {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
-    let graph = GraphBuilder::new().build().expect("test graph must build");
+    let graph = GraphBuilder::new().build()?;
 
-    build(&graph, &path, 0).expect("the research map must build");
+    build(&graph, &path, 0)?;
 
-    let body = body_of(&path);
+    let body = body_of(&path)?;
     assert_eq!(
         body, "\n_0 nodes from 0 events._\n",
         "an empty graph renders the count line and nothing else"
@@ -239,11 +244,12 @@ fn empty_graph_renders_only_the_count_line() {
         !body.contains('#'),
         "an empty graph renders no section heading; body:\n{body}"
     );
+    Ok(())
 }
 
 #[test]
-fn isolated_entity_is_listed_once_and_no_edge_is_invented() {
-    let dir = tempdir().unwrap();
+fn isolated_entity_is_listed_once_and_no_edge_is_invented() -> TestResult {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let mut builder = GraphBuilder::new();
     for (id, entity, title) in [
@@ -253,16 +259,16 @@ fn isolated_entity_is_listed_once_and_no_edge_is_invented() {
     ] {
         builder
             .entity(id, entity, json!({"title": title}))
-            .expect("test node must be admitted");
+            .map_err(|error| format!("test node must be admitted: {error}"))?;
     }
     builder
         .relationship(Relationship::Executes, "p/Run/r1", "p/Experiment/e1")
-        .expect("run executes its experiment");
-    let graph = builder.build().expect("test graph must build");
+        .map_err(|error| format!("run executes its experiment: {error}"))?;
+    let graph = builder.build()?;
 
-    build(&graph, &path, 2).expect("the research map must build");
+    build(&graph, &path, 2)?;
 
-    let body = body_of(&path);
+    let body = body_of(&path)?;
     let isolated = section(&body, "### Isolated");
     assert_eq!(
         isolated,
@@ -292,11 +298,12 @@ fn isolated_entity_is_listed_once_and_no_edge_is_invented() {
             "no edge may be invented for an isolated node: {row}"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn legacy_block_in_the_index_is_refused_before_writing() {
-    let dir = tempdir().unwrap();
+fn legacy_block_in_the_index_is_refused_before_writing() -> TestResult {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let original = "# Research\n\nIntro prose.\n\n\
         <!-- kaya:authored -->\n\
@@ -305,14 +312,14 @@ fn legacy_block_in_the_index_is_refused_before_writing() {
         <!-- kaya:begin generated:experiment-report -->\n\
         - legacy row\n\
         <!-- kaya:end generated:experiment-report -->\n";
-    fs::write(&path, original).unwrap();
+    fs::write(&path, original)?;
 
     let error = build(
         &graph_of(&[(
             "p/Question/q1",
             EntityType::Question,
             json!({"title": "Why?"}),
-        )]),
+        )])?,
         &path,
         1,
     )
@@ -327,15 +334,16 @@ fn legacy_block_in_the_index_is_refused_before_writing() {
         "the refusal names the offending block; error: {error}"
     );
     assert_eq!(
-        fs::read(&path).unwrap(),
+        fs::read(&path)?,
         original.as_bytes(),
         "a refused build must not write to the document"
     );
+    Ok(())
 }
 
 #[test]
-fn legacy_block_alongside_a_valid_map_is_refused() {
-    let dir = tempdir().unwrap();
+fn legacy_block_alongside_a_valid_map_is_refused() -> TestResult {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let original = "# Research\n\nIntro prose.\n\n\
         <!-- kaya:begin generated:orientation.research-map -->\n\
@@ -345,14 +353,14 @@ fn legacy_block_alongside_a_valid_map_is_refused() {
         <!-- kaya:begin generated:experiment-report -->\n\
         - legacy row\n\
         <!-- kaya:end generated:experiment-report -->\n";
-    fs::write(&path, original).unwrap();
+    fs::write(&path, original)?;
 
     let error = build(
         &graph_of(&[(
             "p/Question/q1",
             EntityType::Question,
             json!({"title": "Why?"}),
-        )]),
+        )])?,
         &path,
         1,
     )
@@ -367,10 +375,11 @@ fn legacy_block_alongside_a_valid_map_is_refused() {
         "the refusal names the offending block rather than the map; error: {error}"
     );
     assert_eq!(
-        fs::read(&path).unwrap(),
+        fs::read(&path)?,
         original.as_bytes(),
         "refusing the legacy block must leave the valid map block untouched"
     );
+    Ok(())
 }
 
 #[test]
@@ -380,45 +389,40 @@ fn map_block_name_is_the_vocabulary_name() {
 }
 
 #[test]
-fn map_is_deterministic_and_idempotent() {
-    let dir = tempdir().unwrap();
+fn map_is_deterministic_and_idempotent() -> TestResult {
+    let dir = tempdir()?;
     let first_path = dir.path().join("first.md");
     let second_path = dir.path().join("second.md");
-    let graph = edge_graph();
+    let graph = edge_graph()?;
 
-    let first = build(&graph, &first_path, 4)
-        .expect("the research map must build")
-        .summary;
-    let second = build(&graph, &second_path, 4)
-        .expect("the research map must build")
-        .summary;
+    let first = build(&graph, &first_path, 4)?.summary;
+    let second = build(&graph, &second_path, 4)?.summary;
 
     assert_eq!(
-        read(&first_path),
-        read(&second_path),
+        read(&first_path)?,
+        read(&second_path)?,
         "the same graph must render byte-identical maps"
     );
     assert_eq!(first.recomputed, vec![RESEARCH_MAP_BLOCK.to_owned()]);
     assert_eq!(second.recomputed, vec![RESEARCH_MAP_BLOCK.to_owned()]);
 
-    let bytes = read(&first_path);
-    let modified = fs::metadata(&first_path).unwrap().modified().unwrap();
+    let bytes = read(&first_path)?;
+    let modified = fs::metadata(&first_path)?.modified()?;
 
-    let third = build(&graph, &first_path, 4)
-        .expect("the research map must rebuild")
-        .summary;
+    let third = build(&graph, &first_path, 4)?.summary;
 
     assert!(
         third.recomputed.is_empty(),
         "an unchanged graph recomputes nothing; summary: {third:?}"
     );
     assert_eq!(third.unchanged, vec![RESEARCH_MAP_BLOCK.to_owned()]);
-    assert_eq!(read(&first_path), bytes, "a rebuild must not rewrite");
+    assert_eq!(read(&first_path)?, bytes, "a rebuild must not rewrite");
     assert_eq!(
-        fs::metadata(&first_path).unwrap().modified().unwrap(),
+        fs::metadata(&first_path)?.modified()?,
         modified,
         "a rebuild must not touch the document"
     );
+    Ok(())
 }
 
 /// One `model.entity.created` event in the flat capture shape (mirrors
@@ -449,8 +453,8 @@ fn entity_created_event(id: &str, subject_id: &str, data: Value) -> Event {
 }
 
 #[test]
-fn isolated_decision_renders_its_text_without_a_title() {
-    let dir = tempdir().unwrap();
+fn isolated_decision_renders_its_text_without_a_title() -> TestResult {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
 
     let events = [entity_created_event(
@@ -458,11 +462,11 @@ fn isolated_decision_renders_its_text_without_a_title() {
         "p/Decision/d1",
         json!({"text": "Ship the gate before dusk", "key": "d1"}),
     )];
-    let graph = model::build(&events).expect("capture-shaped events must build a graph");
+    let graph = model::build(&events).map_err(|error| error.to_string())?;
 
-    build(&graph, &path, 4).expect("the research map must build");
+    build(&graph, &path, 4)?;
 
-    let body = body_of(&path);
+    let body = body_of(&path)?;
     let rows = section(&body, "### Isolated");
     let row = rows
         .iter()
@@ -473,11 +477,12 @@ fn isolated_decision_renders_its_text_without_a_title() {
         "a captured decision with no title must render its text as the label; \
          row: {row:?}; body:\n{body}"
     );
+    Ok(())
 }
 
 #[test]
-fn title_beats_text_when_both_present() {
-    let dir = tempdir().unwrap();
+fn title_beats_text_when_both_present() -> TestResult {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
 
     let events = [entity_created_event(
@@ -489,11 +494,11 @@ fn title_beats_text_when_both_present() {
             "key": "d2"
         }),
     )];
-    let graph = model::build(&events).expect("capture-shaped events must build a graph");
+    let graph = model::build(&events).map_err(|error| error.to_string())?;
 
-    build(&graph, &path, 4).expect("the research map must build");
+    build(&graph, &path, 4)?;
 
-    let body = body_of(&path);
+    let body = body_of(&path)?;
     let rows = section(&body, "### Isolated");
     let row = rows
         .iter()
@@ -509,11 +514,12 @@ fn title_beats_text_when_both_present() {
         "the text must not leak into the row when a title exists; \
          row: {row:?}; body:\n{body}"
     );
+    Ok(())
 }
 
 #[test]
-fn relationship_rows_carry_endpoint_labels() {
-    let dir = tempdir().unwrap();
+fn relationship_rows_carry_endpoint_labels() -> TestResult {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
 
     let events = [
@@ -553,11 +559,11 @@ fn relationship_rows_carry_endpoint_labels() {
             artifacts: Vec::new(),
         },
     ];
-    let graph = model::build(&events).expect("capture-shaped events must build a graph");
+    let graph = model::build(&events).map_err(|error| error.to_string())?;
 
-    build(&graph, &path, 4).expect("the research map must build");
+    build(&graph, &path, 4)?;
 
-    let body = body_of(&path);
+    let body = body_of(&path)?;
     let rows = section(&body, "### Relationships");
     let row = rows
         .iter()
@@ -573,4 +579,5 @@ fn relationship_rows_carry_endpoint_labels() {
         "the relationship row must label the to endpoint with its text; \
          row: {row:?}; body:\n{body}"
     );
+    Ok(())
 }

@@ -17,24 +17,32 @@ use kaya::projection::report::{
 
 const OVERVIEW: &str = "docs/research/overview.md";
 
-fn node(builder: &mut GraphBuilder, id: &str, entity: EntityType, attributes: Value) {
+type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn node(
+    builder: &mut GraphBuilder,
+    id: &str,
+    entity: EntityType,
+    attributes: Value,
+) -> TestResult<()> {
     builder
         .entity(id, entity, attributes)
-        .expect("node id is namespace-qualified");
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
-fn bare(builder: &mut GraphBuilder, id: &str, entity: EntityType) {
-    node(builder, id, entity, json!({}));
+fn bare(builder: &mut GraphBuilder, id: &str, entity: EntityType) -> TestResult<()> {
+    node(builder, id, entity, json!({}))
 }
 
-fn titled(builder: &mut GraphBuilder, id: &str, entity: EntityType, title: &str) {
-    node(builder, id, entity, json!({ "title": title }));
+fn titled(builder: &mut GraphBuilder, id: &str, entity: EntityType, title: &str) -> TestResult<()> {
+    node(builder, id, entity, json!({ "title": title }))
 }
 
 /// The three admissible groups plus every record the overview must never
 /// render: a run, the artifact it captured with its commit sha, an
 /// observation, and a decision.
-fn overview_graph() -> Graph {
+fn overview_graph() -> TestResult<Graph> {
     let mut builder = GraphBuilder::new();
     // Insertion order is deliberately not id order.
     titled(
@@ -42,34 +50,34 @@ fn overview_graph() -> Graph {
         "p/Project/project-kaya",
         EntityType::Project,
         "Kaya",
-    );
+    )?;
     // A project without a title renders its key.
-    bare(&mut builder, "p/Project/project-two", EntityType::Project);
+    bare(&mut builder, "p/Project/project-two", EntityType::Project)?;
     titled(
         &mut builder,
         "p/Question/q-one",
         EntityType::Question,
         "What is this?",
-    );
-    bare(&mut builder, "p/Question/q-two", EntityType::Question);
+    )?;
+    bare(&mut builder, "p/Question/q-two", EntityType::Question)?;
     titled(
         &mut builder,
         "p/Finding/f-two",
         EntityType::Finding,
         "Second finding",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Finding/f-one",
         EntityType::Finding,
         "First finding",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Run/r-one",
         EntityType::Run,
         "ran the suite",
-    );
+    )?;
     node(
         &mut builder,
         "p/Artifact/a-one",
@@ -79,30 +87,30 @@ fn overview_graph() -> Graph {
             "path": "target/report.json",
             "commit": "deadbeef",
         }),
-    );
+    )?;
     titled(
         &mut builder,
         "p/Observation/o-one",
         EntityType::Observation,
         "Latency fell",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Decision/d-one",
         EntityType::Decision,
         "Ship the cache",
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build().map_err(|e| e.to_string())?)
 }
 
-fn document_path(dir: &TempDir) -> PathBuf {
+fn document_path(dir: &TempDir) -> TestResult<PathBuf> {
     let path = dir.path().join(OVERVIEW);
-    fs::create_dir_all(path.parent().expect("document has a parent")).expect("research directory");
-    path
+    fs::create_dir_all(path.parent().ok_or("document has a parent")?)?;
+    Ok(path)
 }
 
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).expect("projection file exists")
+fn read(path: &Path) -> TestResult<String> {
+    Ok(fs::read_to_string(path)?)
 }
 
 fn begin(name: &str) -> String {
@@ -114,28 +122,28 @@ fn end(name: &str) -> String {
 }
 
 /// Body bytes between a generated block's begin and end markers.
-fn block_body(doc: &str, name: &str) -> String {
+fn block_body(doc: &str, name: &str) -> TestResult<String> {
     let begin = begin(name);
     let end = end(name);
     let start = doc
         .find(&begin)
-        .unwrap_or_else(|| panic!("block {name} has a begin marker"))
+        .ok_or(format!("block {name} has a begin marker"))?
         + begin.len();
     let stop = doc[start..]
         .find(&end)
-        .unwrap_or_else(|| panic!("block {name} has an end marker"))
+        .ok_or(format!("block {name} has an end marker"))?
         + start;
-    doc[start..stop].to_string()
+    Ok(doc[start..stop].to_string())
 }
 
 /// Every non-blank line of a generated block, in document order.
-fn block_lines(doc: &str, name: &str) -> Vec<String> {
-    block_body(doc, name)
+fn block_lines(doc: &str, name: &str) -> TestResult<Vec<String>> {
+    Ok(block_body(doc, name)?
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .map(str::to_owned)
-        .collect()
+        .collect())
 }
 
 fn lines(expected: &[&str]) -> Vec<String> {
@@ -160,15 +168,16 @@ Tail prose.
 ";
 
 #[test]
-fn overview_renders_project_questions_and_findings_only() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn overview_renders_project_questions_and_findings_only() -> TestResult<()> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    let built = build_overview(&overview_graph(), &path).expect("the project overview builds");
+    let graph = overview_graph()?;
+    let built = build_overview(&graph, &path).map_err(|e| e.to_string())?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
-        block_lines(&after, OVERVIEW_BLOCK),
+        block_lines(&after, OVERVIEW_BLOCK)?,
         lines(&[
             "### Project",
             "- p/Project/project-kaya — Kaya",
@@ -183,7 +192,7 @@ fn overview_renders_project_questions_and_findings_only() {
         "the overview renders the three admissible groups in id order: {after}"
     );
 
-    let body = block_body(&after, OVERVIEW_BLOCK);
+    let body = block_body(&after, OVERVIEW_BLOCK)?;
     for forbidden in [
         "p/Run/r-one",
         "ran the suite",
@@ -229,30 +238,31 @@ fn overview_renders_project_questions_and_findings_only() {
         "the source map traces the rendered records only: {:?}",
         built.summary.sources
     );
+    Ok(())
 }
 
 #[test]
-fn partial_overview_renders_only_the_populated_section() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn partial_overview_renders_only_the_populated_section() -> TestResult<()> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
     let mut builder = GraphBuilder::new();
     titled(
         &mut builder,
         "p/Project/project-kaya",
         EntityType::Project,
         "Kaya",
-    );
-    let graph = builder.build().expect("graph is valid");
+    )?;
+    let graph = builder.build().map_err(|e| e.to_string())?;
 
-    let built = build_overview(&graph, &path).expect("a project-only graph builds");
+    let built = build_overview(&graph, &path).map_err(|e| e.to_string())?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
-        block_lines(&after, OVERVIEW_BLOCK),
+        block_lines(&after, OVERVIEW_BLOCK)?,
         lines(&["### Project", "- p/Project/project-kaya — Kaya"]),
         "only the populated group renders — no Questions, no Findings, no placeholder: {after}"
     );
-    let body = block_body(&after, OVERVIEW_BLOCK);
+    let body = block_body(&after, OVERVIEW_BLOCK)?;
     for absent in ["### Questions", "### Findings", "_(none)_", "(none)"] {
         assert!(
             !body.contains(absent),
@@ -270,15 +280,14 @@ fn partial_overview_renders_only_the_populated_section() {
         "an overview with one populated group is not omitted: {:?}",
         built.omitted
     );
+    Ok(())
 }
 
 #[test]
-fn empty_overview_is_omitted_and_removes_the_document() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
-    let empty = GraphBuilder::new()
-        .build()
-        .expect("an empty graph is valid");
+fn empty_overview_is_omitted_and_removes_the_document() -> TestResult<()> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
+    let empty = GraphBuilder::new().build().map_err(|e| e.to_string())?;
     let expected = vec![Omitted {
         family: "orientation",
         kind: "project-overview",
@@ -286,7 +295,7 @@ fn empty_overview_is_omitted_and_removes_the_document() {
     }];
 
     // No file exists and the empty graph creates none.
-    let absent = build_overview(&empty, &path).expect("an empty overview builds");
+    let absent = build_overview(&empty, &path).map_err(|e| e.to_string())?;
     assert!(!path.exists(), "an empty graph writes no overview document");
     assert_eq!(
         absent.omitted, expected,
@@ -305,9 +314,9 @@ fn empty_overview_is_omitted_and_removes_the_document() {
         begin(OVERVIEW_BLOCK),
         end(OVERVIEW_BLOCK)
     );
-    fs::write(&path, &seeded).expect("seed a stale overview block");
+    fs::write(&path, &seeded)?;
 
-    let removed = build_overview(&empty, &path).expect("the empty overview removes its block");
+    let removed = build_overview(&empty, &path).map_err(|e| e.to_string())?;
     assert!(
         !path.exists(),
         "a document left with only whitespace is deleted, never written as zero bytes"
@@ -326,9 +335,8 @@ fn empty_overview_is_omitted_and_removes_the_document() {
     );
 
     // A whitespace-only document is deleted rather than kept as a stub.
-    fs::write(&path, "  \n\n").expect("seed a whitespace document");
-    let whitespace =
-        build_overview(&empty, &path).expect("a whitespace document is treated as absent");
+    fs::write(&path, "  \n\n")?;
+    let whitespace = build_overview(&empty, &path).map_err(|e| e.to_string())?;
     assert!(
         !path.exists(),
         "a whitespace-only document with no records is deleted"
@@ -337,12 +345,13 @@ fn empty_overview_is_omitted_and_removes_the_document() {
         whitespace.omitted, expected,
         "the omission is reported on every build"
     );
+    Ok(())
 }
 
 #[test]
-fn omitted_overview_keeps_authored_prose_and_settles_across_builds() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn omitted_overview_keeps_authored_prose_and_settles_across_builds() -> TestResult<()> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
     let seeded = format!(
         "# Overview notes\n\
          \n\
@@ -363,10 +372,8 @@ fn omitted_overview_keeps_authored_prose_and_settles_across_builds() {
         begin(OVERVIEW_BLOCK),
         end(OVERVIEW_BLOCK)
     );
-    fs::write(&path, &seeded).expect("seed authored prose plus a stale overview block");
-    let empty = GraphBuilder::new()
-        .build()
-        .expect("an empty graph is valid");
+    fs::write(&path, &seeded)?;
+    let empty = GraphBuilder::new().build().map_err(|e| e.to_string())?;
     let expected = vec![Omitted {
         family: "orientation",
         kind: "project-overview",
@@ -374,8 +381,8 @@ fn omitted_overview_keeps_authored_prose_and_settles_across_builds() {
     }];
 
     // The stale block is removed; the authored bytes around it are not.
-    let removed = build_overview(&empty, &path).expect("an empty graph removes its stale block");
-    let after = read(&path);
+    let removed = build_overview(&empty, &path).map_err(|e| e.to_string())?;
+    let after = read(&path)?;
     for survived in [
         "# Overview notes",
         "Intro prose that must survive.",
@@ -422,7 +429,7 @@ fn omitted_overview_keeps_authored_prose_and_settles_across_builds() {
 
     // The second and third builds change nothing: no rewrite, no report.
     for build_number in [2, 3] {
-        let again = build_overview(&empty, &path).expect("an authored document rebuilds");
+        let again = build_overview(&empty, &path).map_err(|e| e.to_string())?;
         assert!(
             again.summary.recomputed.is_empty(),
             "build {build_number} rewrites nothing: {:?}",
@@ -437,17 +444,23 @@ fn omitted_overview_keeps_authored_prose_and_settles_across_builds() {
             again.omitted, expected,
             "build {build_number} still reports the omitted kind"
         );
-        assert_eq!(read(&path), after, "build {build_number} is byte-identical");
+        assert_eq!(
+            read(&path)?,
+            after,
+            "build {build_number} is byte-identical"
+        );
     }
+    Ok(())
 }
 
 #[test]
-fn authored_bytes_survive_and_second_build_is_unchanged() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
-    fs::write(&path, AUTHORED_DOC).expect("seed authored document");
+fn authored_bytes_survive_and_second_build_is_unchanged() -> TestResult<()> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
+    fs::write(&path, AUTHORED_DOC)?;
 
-    let built = build_overview(&overview_graph(), &path).expect("the project overview builds");
+    let graph = overview_graph()?;
+    let built = build_overview(&graph, &path).map_err(|e| e.to_string())?;
     assert_eq!(
         built.summary.recomputed,
         vec![OVERVIEW_BLOCK.to_string()],
@@ -455,7 +468,7 @@ fn authored_bytes_survive_and_second_build_is_unchanged() {
         built.summary.recomputed
     );
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert!(
         after.starts_with("# Overview notes\n\nIntro prose that must survive.\n"),
         "intro prose survives verbatim: {after}"
@@ -473,16 +486,16 @@ fn authored_bytes_survive_and_second_build_is_unchanged() {
     );
     let tail = after
         .find("Tail prose.\n")
-        .expect("trailing prose survives");
+        .ok_or("trailing prose survives")?;
     let appended = after
         .find(&begin(OVERVIEW_BLOCK))
-        .expect("the overview block is appended");
+        .ok_or("the overview block is appended")?;
     assert!(
         tail < appended,
         "trailing prose stays ahead of the appended block: {after}"
     );
 
-    let again = build_overview(&overview_graph(), &path).expect("repeat build succeeds");
+    let again = build_overview(&graph, &path).map_err(|e| e.to_string())?;
     assert!(
         again.summary.recomputed.is_empty(),
         "nothing is rewritten when the block already matches: {:?}",
@@ -498,13 +511,14 @@ fn authored_bytes_survive_and_second_build_is_unchanged() {
         again.summary.sources, built.summary.sources,
         "recomputing adds no source id and drops none"
     );
-    assert_eq!(read(&path), after, "unchanged bodies mean no rewrite");
+    assert_eq!(read(&path)?, after, "unchanged bodies mean no rewrite");
+    Ok(())
 }
 
 #[test]
-fn legacy_block_is_refused_before_writing() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn legacy_block_is_refused_before_writing() -> TestResult<()> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
     let legacy_doc = "\
 # Overview notes
 
@@ -520,10 +534,12 @@ My earlier summary.
 - p/Finding/f-one — because
 <!-- kaya:end generated:explanation -->
 ";
-    fs::write(&path, legacy_doc).expect("seed legacy document");
+    fs::write(&path, legacy_doc)?;
 
-    let error = build_overview(&overview_graph(), &path)
-        .expect_err("a block outside the closed vocabulary is refused");
+    let graph = overview_graph()?;
+    let error = build_overview(&graph, &path)
+        .err()
+        .ok_or("a block outside the closed vocabulary is refused")?;
     assert_eq!(
         error.label, LABEL_LEGACY_BLOCK,
         "the refusal carries the vocabulary label: {error}"
@@ -533,11 +549,12 @@ My earlier summary.
         "the refusal names the offending block: {}",
         error.message
     );
-    assert_eq!(read(&path), legacy_doc, "a refused build writes no bytes");
+    assert_eq!(read(&path)?, legacy_doc, "a refused build writes no bytes");
+    Ok(())
 }
 
 #[test]
-fn overview_block_name_is_the_vocabulary_name() {
+fn overview_block_name_is_the_vocabulary_name() -> TestResult<()> {
     let name = Kind::ProjectOverview.block_name();
     assert_eq!(
         OVERVIEW_BLOCK, name,
@@ -574,17 +591,17 @@ fn overview_block_name_is_the_vocabulary_name() {
 
     // A projection declaring this family and kind builds, and its build entry
     // carries both names.
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
     let mut builder = GraphBuilder::new();
     titled(
         &mut builder,
         "p/Project/project-kaya",
         EntityType::Project,
         "Kaya",
-    );
-    let graph = builder.build().expect("graph is valid");
-    let built = build_overview(&graph, &path).expect("the declared kind is admitted");
+    )?;
+    let graph = builder.build().map_err(|e| e.to_string())?;
+    let built = build_overview(&graph, &path).map_err(|e| e.to_string())?;
     assert_eq!(
         built.summary.recomputed,
         vec![name.clone()],
@@ -597,7 +614,8 @@ fn overview_block_name_is_the_vocabulary_name() {
         built.summary.sources
     );
     assert!(
-        read(&path).contains(&begin(&name)),
+        read(&path)?.contains(&begin(&name)),
         "the written document carries the vocabulary block name"
     );
+    Ok(())
 }

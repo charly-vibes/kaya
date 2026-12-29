@@ -48,8 +48,13 @@ abc_max            = 150   # measured maxima: app 122.9 (cmd_build), test 146.75
 function_lines_max = 280   # measured max 262 (cmd_build, commands/publication.rs)
 nesting_max        = 4     # measured max 4
 file_lines_max     = 3500  # measured max 3305 (tests/cli_pipeline.rs), see header note
-params_max         = 8     # measured max 7 (capture_entry, src/adapters/turu.rs)
-unwrap_max         = 44    # measured max 40 (src/doctest.rs runs declared doctests; unwraps are the runner's result handling)
+# params_max stays tuned (default 4): 3+-param test helpers are idiomatic
+# Rust; measured max 7 (capture_entry, src/adapters/turu.rs).
+params_max         = 8
+# Density checks (unwrap_max, mock_count_max, lazy_cluster_min) stay at the
+# tool defaults on purpose: .unwrap()/.expect() erase failure context and
+# mockall-style expectation DSL is counted via the same .expect( pattern in
+# tests/. The debt is being fixed in code, not re-baselined.
 
 # ── Thresholds — test role (tests/) ─────────────────────────────────
 
@@ -59,10 +64,9 @@ cognitive_max      = 14    # measured max 12
 function_lines_max = 480   # measured max 467 (build_writes_overview_and_publish_uses_it; grew with the w68/34g publish-flip steps, re-baselined in kaya-g9u)
 nesting_max        = 3     # measured max 3
 min_assertions     = 1     # every test asserts something
-params_max         = 7     # measured max 6 (assert_first_capture_shape, tests/capture.rs)
-unwrap_max         = 220   # measured max 201 (tests/cli_pipeline.rs; shrinks with the g9u command-module split, tighten then)
-mock_count_max     = 145   # measured max 132 (tests/cli_pipeline.rs; same g9u shrink story)
-lazy_cluster_min   = 8     # measured max 7 (tests/cli_pipeline.rs)
+# params_max stays tuned (default 2): measured max 6
+# (assert_first_capture_shape, tests/capture.rs).
+params_max         = 7
 # (no per-role file_lines: pretender 0.10 ignores it here; tests are
 # governed by [thresholds].file_lines_max, which covers cli_pipeline.rs)
 

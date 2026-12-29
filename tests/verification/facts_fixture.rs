@@ -32,22 +32,22 @@ pub(crate) const TURU_BUNDLE: &str = concat!(
 pub(crate) const TURU_BUNDLE_PATH: &str = "whisper-2026-01.turubundle";
 
 /// Write the turu bundle under `root` and return its path.
-pub(crate) fn write_turu_bundle(root: &Path) -> PathBuf {
+pub(crate) fn write_turu_bundle(root: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let path = root.join(TURU_BUNDLE_PATH);
-    fs::write(&path, TURU_BUNDLE).expect("write the turu bundle");
-    path
+    fs::write(&path, TURU_BUNDLE)?;
+    Ok(path)
 }
 
 /// A record holding one turu whisper-bundle entry: import the bundle, then
 /// rebuild, publish, and commit the grown ledger, so `check` reads a record
 /// whose committed history it can verify.
-pub(crate) fn record_with_turu_source(root: &Path) {
-    let bundle = write_turu_bundle(root);
-    let bundle = bundle.to_str().expect("the bundle path is UTF-8");
-    run_ok(root, &["import", "turu", "--bundle", bundle]);
-    run_ok(root, &["build"]);
-    run_ok(root, &["publish"]);
-    git(root, &["add", "--all"]);
+pub(crate) fn record_with_turu_source(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let bundle = write_turu_bundle(root)?;
+    let bundle = bundle.to_str().ok_or("the bundle path is UTF-8")?;
+    run_ok(root, &["import", "turu", "--bundle", bundle])?;
+    run_ok(root, &["build"])?;
+    run_ok(root, &["publish"])?;
+    git(root, &["add", "--all"])?;
     git(
         root,
         &[
@@ -56,19 +56,19 @@ pub(crate) fn record_with_turu_source(root: &Path) {
             "--message",
             "record the imported turu observation",
         ],
-    );
+    )?;
+    Ok(())
 }
 
 /// Write one human-authored research note into the wai tree.
-pub(crate) fn add_wai_artifact(root: &Path) {
+pub(crate) fn add_wai_artifact(root: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let path = root.join(WAI_NOTE);
-    fs::create_dir_all(path.parent().expect("the wai artifact has a parent"))
-        .expect("create the wai research directory");
+    fs::create_dir_all(path.parent().ok_or("the wai artifact has a parent")?)?;
     fs::write(
         &path,
         "# facts fixture note\n\nA human note the wai adapter only observes.\n",
-    )
-    .expect("write the wai artifact");
+    )?;
+    Ok(())
 }
 
 /// A valid libtest JSONL report: suite and bare-string records are ignored, so
@@ -90,22 +90,25 @@ pub(crate) const LIBTEST_REPORT: &str = concat!(
 pub(crate) const LIBTEST_REPORT_PATH: &str = "cargo-test-results.jsonl";
 
 /// Write the libtest report under `root` and return its path.
-pub(crate) fn write_libtest_report(root: &Path) -> PathBuf {
+pub(crate) fn write_libtest_report(root: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let path = root.join(LIBTEST_REPORT_PATH);
-    fs::write(&path, LIBTEST_REPORT).expect("write the libtest report");
-    path
+    fs::write(&path, LIBTEST_REPORT)?;
+    Ok(path)
 }
 
 /// A record with two capture sources: import the wai tree and `limit` recent
 /// commits, then rebuild, publish, and commit the grown ledger, so `check`
 /// reads a record whose committed history it can verify.
-pub(crate) fn record_with_two_sources(root: &Path, limit: &str) {
-    add_wai_artifact(root);
-    run_ok(root, &["import", "wai"]);
-    run_ok(root, &["import", "git", "--limit", limit]);
-    run_ok(root, &["build"]);
-    run_ok(root, &["publish"]);
-    git(root, &["add", "--all"]);
+pub(crate) fn record_with_two_sources(
+    root: &Path,
+    limit: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    add_wai_artifact(root)?;
+    run_ok(root, &["import", "wai"])?;
+    run_ok(root, &["import", "git", "--limit", limit])?;
+    run_ok(root, &["build"])?;
+    run_ok(root, &["publish"])?;
+    git(root, &["add", "--all"])?;
     git(
         root,
         &[
@@ -114,18 +117,20 @@ pub(crate) fn record_with_two_sources(root: &Path, limit: &str) {
             "--message",
             "record imported observations",
         ],
-    );
+    )?;
+    Ok(())
 }
 
 /// Every event the worktree ledger records, in file order.
-pub(crate) fn ledger_events(root: &Path) -> Vec<Value> {
-    let text = fs::read_to_string(root.join(LEDGER)).expect("the ledger is readable");
-    text.lines()
-        .map(|line| {
-            serde_json::from_str(line)
-                .unwrap_or_else(|error| panic!("a ledger line is one JSON event ({error}): {line}"))
-        })
-        .collect()
+pub(crate) fn ledger_events(root: &Path) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
+    let text = fs::read_to_string(root.join(LEDGER))?;
+    let mut events = Vec::new();
+    for line in text.lines() {
+        let event = serde_json::from_str::<Value>(line)
+            .map_err(|error| format!("a ledger line is one JSON event ({error}): {line}"))?;
+        events.push(event);
+    }
+    Ok(events)
 }
 
 /// The greatest event timestamp the ledger records.
@@ -138,14 +143,17 @@ pub(crate) fn newest_timestamp(events: &[Value]) -> String {
                 .unwrap_or_else(|| panic!("every event carries a timestamp: {event}"))
         })
         .max()
-        .expect("the ledger records events")
+        .unwrap_or_else(|| panic!("the ledger records events"))
         .to_owned()
 }
 
 /// Cite `id` from the seeded authored block, leaving every other byte alone.
-pub(crate) fn cite_in_authored_prose(root: &Path, id: &str) {
+pub(crate) fn cite_in_authored_prose(
+    root: &Path,
+    id: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     let path = root.join(INDEX);
-    let document = fs::read_to_string(&path).expect("the fixture index is readable");
+    let document = fs::read_to_string(&path)?;
     let marker = format!("<!-- kaya:cites {id} -->");
     assert!(
         !document.contains(&marker),
@@ -154,12 +162,13 @@ pub(crate) fn cite_in_authored_prose(root: &Path, id: &str) {
     let cited = format!("{AUTHORED_PROSE}\n{marker}");
     let updated = document.replace(AUTHORED_PROSE, &cited);
     assert_ne!(updated, document, "the authored prose carries the marker");
-    fs::write(&path, updated).expect("cite the event from authored prose");
+    fs::write(&path, updated)?;
+    Ok(())
 }
 
 /// The authored bytes of the research index, markers included.
-pub(crate) fn authored_bytes(root: &Path) -> Vec<u8> {
-    let document = fs::read_to_string(root.join(INDEX)).expect("the index is readable");
+pub(crate) fn authored_bytes(root: &Path) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let document = fs::read_to_string(root.join(INDEX))?;
     let start = document
         .find(AUTHORED_BEGIN)
         .unwrap_or_else(|| panic!("the index carries an authored block: {document}"));
@@ -168,7 +177,7 @@ pub(crate) fn authored_bytes(root: &Path) -> Vec<u8> {
         .find(AUTHORED_END)
         .unwrap_or_else(|| panic!("the authored block is closed: {document}"))
         + AUTHORED_END.len();
-    rest.as_bytes()[..end].to_vec()
+    Ok(rest.as_bytes()[..end].to_vec())
 }
 
 /// Append one correction that changes the stored data of the `target` event.
@@ -178,11 +187,14 @@ pub(crate) fn authored_bytes(root: &Path) -> Vec<u8> {
 /// and data naming the superseded id plus a changed attribute. The appended
 /// line extends the committed ledger on a line boundary, so the record's
 /// history stays verifiable.
-pub(crate) fn append_correction(root: &Path, target: &Value) {
+pub(crate) fn append_correction(
+    root: &Path,
+    target: &Value,
+) -> Result<(), Box<dyn std::error::Error>> {
     const CORRECTION_ID: &str = "evt-0123456789abcdef0123456789";
     const CORRECTION_AT: &str = "2026-11-20T00:00:00Z";
 
-    let events = ledger_events(root);
+    let events = ledger_events(root)?;
     assert!(
         !events
             .iter()
@@ -204,17 +216,14 @@ pub(crate) fn append_correction(root: &Path, target: &Value) {
         "supersedes": target_id,
         "attributes": { "title": "corrected by test" },
     });
-    let mut line = serde_json::to_string(&correction)
-        .expect("the correction event serializes to one JSON line");
+    let mut line = serde_json::to_string(&correction)?;
     line.push('\n');
 
     let mut ledger = fs::OpenOptions::new()
         .append(true)
-        .open(root.join(LEDGER))
-        .expect("the ledger is appended to, never rewritten");
-    ledger
-        .write_all(line.as_bytes())
-        .expect("append the correction line");
+        .open(root.join(LEDGER))?;
+    ledger.write_all(line.as_bytes())?;
+    Ok(())
 }
 
 /// A committed record whose authored index block cites a seed event, then a
@@ -224,19 +233,20 @@ pub(crate) fn append_correction(root: &Path, target: &Value) {
 /// stale block and still exit 0 without rewriting authored bytes; `publish`
 /// then composes the publication tree from the corrected research bytes, so
 /// staleness is the only defect a `check` can report.
-pub(crate) fn record_with_a_stale_authored_block() -> (Fixture, String) {
-    let fixture = Fixture::new();
+pub(crate) fn record_with_a_stale_authored_block()
+-> Result<(Fixture, String), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
     let root = fixture.root();
-    let cited = ledger_events(root)[0].clone();
+    let cited = ledger_events(root)?[0].clone();
     let target = cited["id"]
         .as_str()
-        .expect("the first seed event carries an id")
+        .ok_or("the first seed event carries an id")?
         .to_owned();
 
-    cite_in_authored_prose(root, &target);
-    run_ok(root, &["build"]);
-    run_ok(root, &["publish"]);
-    git(root, &["add", "--all"]);
+    cite_in_authored_prose(root, &target)?;
+    run_ok(root, &["build"])?;
+    run_ok(root, &["publish"])?;
+    git(root, &["add", "--all"])?;
     git(
         root,
         &[
@@ -245,29 +255,29 @@ pub(crate) fn record_with_a_stale_authored_block() -> (Fixture, String) {
             "--message",
             "cite the seed event from authored prose",
         ],
-    );
+    )?;
 
-    let authored = authored_bytes(root);
-    append_correction(root, &cited);
-    let built = run_ok(root, &["build"]);
+    let authored = authored_bytes(root)?;
+    append_correction(root, &cited)?;
+    let built = run_ok(root, &["build"])?;
     assert_eq!(
         built["data"]["stale"],
         json!([{ "block": "authored-1", "evidence": [target.clone()] }]),
         "build reports the stale authored block without failing: {built}"
     );
     assert_eq!(
-        authored_bytes(root),
+        authored_bytes(root)?,
         authored,
         "build reports staleness without rewriting authored bytes"
     );
-    run_ok(root, &["publish"]);
+    run_ok(root, &["publish"])?;
     assert_eq!(
-        authored_bytes(root),
+        authored_bytes(root)?,
         authored,
         "publish leaves the authored bytes alone"
     );
 
-    (fixture, target)
+    Ok((fixture, target))
 }
 
 pub(crate) fn record_facts(envelope: &Value) -> &Value {
@@ -351,8 +361,12 @@ pub(crate) fn dotted_kinds(facts: &Value, field: &str) -> Vec<String> {
 
 /// Assert the facts describe the verified ledger bytes: the event count, the
 /// sha256 ledger digest, and the newest event timestamp.
-pub(crate) fn assert_facts_match_ledger(facts: &Value, root: &Path, envelope: &Value) {
-    let events = ledger_events(root);
+pub(crate) fn assert_facts_match_ledger(
+    facts: &Value,
+    root: &Path,
+    envelope: &Value,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let events = ledger_events(root)?;
     assert_eq!(
         facts["events"].as_u64(),
         Some(events.len() as u64),
@@ -360,7 +374,7 @@ pub(crate) fn assert_facts_match_ledger(facts: &Value, root: &Path, envelope: &V
     );
     assert_eq!(
         facts["ledger_digest"],
-        json!(sha256_hex(&worktree_bytes(root, LEDGER))),
+        json!(sha256_hex(&worktree_bytes(root, LEDGER)?)),
         "the digest is sha256 over the verified ledger bytes: {envelope}"
     );
     assert_eq!(
@@ -368,4 +382,5 @@ pub(crate) fn assert_facts_match_ledger(facts: &Value, root: &Path, envelope: &V
         json!(newest_timestamp(&events)),
         "the newest event timestamp is the greatest recorded: {envelope}"
     );
+    Ok(())
 }

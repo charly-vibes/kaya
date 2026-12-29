@@ -31,52 +31,60 @@ fn checksums(entries: &[(&str, &str)]) -> String {
         .collect()
 }
 
-fn tempdir() -> tempfile::TempDir {
-    tempfile::Builder::new()
+fn tempdir() -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
+    Ok(tempfile::Builder::new()
         .prefix("kaya-release-scripts-")
-        .tempdir()
-        .unwrap()
+        .tempdir()?)
 }
 
-fn write_checksums(dir: &Path, body: &str) -> PathBuf {
+fn write_checksums(dir: &Path, body: &str) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let path = dir.join("checksums.txt");
-    std::fs::write(&path, body).unwrap();
-    path
+    std::fs::write(&path, body)?;
+    Ok(path)
 }
 
-fn run_script(script: &str, out: &Path, checksums: &Path) -> Output {
+fn run_script(
+    script: &str,
+    out: &Path,
+    checksums: &Path,
+) -> Result<Output, Box<dyn std::error::Error>> {
     run_script_with_tag(script, out, checksums, TAG)
 }
 
-fn run_script_with_tag(script: &str, out: &Path, checksums: &Path, tag: &str) -> Output {
+fn run_script_with_tag(
+    script: &str,
+    out: &Path,
+    checksums: &Path,
+    tag: &str,
+) -> Result<Output, Box<dyn std::error::Error>> {
     let script = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("scripts")
         .join(script);
-    Command::new("python3")
+    let output = Command::new("python3")
         .arg(script)
         .arg(out)
         .arg(VERSION)
         .arg(tag)
         .arg(checksums)
-        .output()
-        .expect("python3 must be available to run the release scripts")
+        .output()?;
+    Ok(output)
 }
 
 #[test]
-fn homebrew_renders_formula_from_checksums() {
-    let tmp = tempdir();
+fn homebrew_renders_formula_from_checksums() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempdir()?;
     let dir = tmp.path();
-    let checksums_path = write_checksums(dir, &checksums(DIGESTS));
+    let checksums_path = write_checksums(dir, &checksums(DIGESTS))?;
     let formula = dir.join("Formula/kaya.rb");
 
-    let out = run_script("update-homebrew.py", &formula, &checksums_path);
+    let out = run_script("update-homebrew.py", &formula, &checksums_path)?;
     assert!(
         out.status.success(),
         "update-homebrew.py failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let body = std::fs::read_to_string(&formula).unwrap();
+    let body = std::fs::read_to_string(&formula)?;
     assert!(body.contains("class Kaya < Formula"), "{body}");
     assert!(body.contains(&format!("version \"{VERSION}\"")), "{body}");
     assert!(body.contains("license \"Apache-2.0\""), "{body}");
@@ -102,43 +110,46 @@ fn homebrew_renders_formula_from_checksums() {
             "url/digest mismatch for {name}"
         );
     }
+
+    Ok(())
 }
 
 #[test]
-fn homebrew_rejects_missing_platform() {
-    let tmp = tempdir();
+fn homebrew_rejects_missing_platform() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempdir()?;
     let dir = tmp.path();
     let partial: Vec<_> = DIGESTS
         .iter()
         .filter(|(name, _)| !name.contains("darwin_arm64"))
         .copied()
         .collect();
-    let checksums_path = write_checksums(dir, &checksums(&partial));
+    let checksums_path = write_checksums(dir, &checksums(&partial))?;
     let formula = dir.join("Formula/kaya.rb");
 
-    let out = run_script("update-homebrew.py", &formula, &checksums_path);
+    let out = run_script("update-homebrew.py", &formula, &checksums_path)?;
     assert!(!out.status.success(), "a partial checksum file must abort");
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("darwin_arm64"), "stderr was: {stderr}");
     assert!(!formula.exists(), "no formula may be written on failure");
+
+    Ok(())
 }
 
 #[test]
-fn scoop_renders_manifest_from_checksums() {
-    let tmp = tempdir();
+fn scoop_renders_manifest_from_checksums() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempdir()?;
     let dir = tmp.path();
-    let checksums_path = write_checksums(dir, &checksums(DIGESTS));
+    let checksums_path = write_checksums(dir, &checksums(DIGESTS))?;
     let manifest = dir.join("bucket/kaya.json");
 
-    let out = run_script("update-scoop.py", &manifest, &checksums_path);
+    let out = run_script("update-scoop.py", &manifest, &checksums_path)?;
     assert!(
         out.status.success(),
         "update-scoop.py failed: {}",
         String::from_utf8_lossy(&out.stderr)
     );
 
-    let body: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(&manifest).unwrap()).unwrap();
+    let body: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&manifest)?)?;
     assert_eq!(body["version"], VERSION);
     assert_eq!(body["license"], "Apache-2.0");
     assert_eq!(body["bin"], "kaya.exe");
@@ -155,21 +166,23 @@ fn scoop_renders_manifest_from_checksums() {
         body["autoupdate"]["url"],
         "https://github.com/charly-vibes/kaya/releases/download/v$version/kaya_$version_windows_amd64.zip"
     );
+
+    Ok(())
 }
 
 #[test]
-fn scoop_rejects_missing_windows_checksum() {
-    let tmp = tempdir();
+fn scoop_rejects_missing_windows_checksum() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempdir()?;
     let dir = tmp.path();
     let partial: Vec<_> = DIGESTS
         .iter()
         .filter(|(name, _)| !name.contains("windows_amd64"))
         .copied()
         .collect();
-    let checksums_path = write_checksums(dir, &checksums(&partial));
+    let checksums_path = write_checksums(dir, &checksums(&partial))?;
     let manifest = dir.join("bucket/kaya.json");
 
-    let out = run_script("update-scoop.py", &manifest, &checksums_path);
+    let out = run_script("update-scoop.py", &manifest, &checksums_path)?;
     assert!(
         !out.status.success(),
         "a checksum file without windows must abort"
@@ -180,19 +193,21 @@ fn scoop_rejects_missing_windows_checksum() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(!manifest.exists(), "no manifest may be written on failure");
+
+    Ok(())
 }
 
 /// `sha256sum ./*.tar.gz ./*.zip > checksums.txt` (the packaging step) writes
 /// entries prefixed with `./`; the scripts must match on the basename.
 #[test]
-fn scripts_accept_sha256sum_dot_prefix() {
-    let tmp = tempdir();
+fn scripts_accept_sha256sum_dot_prefix() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempdir()?;
     let dir = tmp.path();
     let prefixed: String = DIGESTS
         .iter()
         .map(|(name, fill)| format!("{}  ./{}\n", sha(fill), name))
         .collect();
-    let checksums_path = write_checksums(dir, &prefixed);
+    let checksums_path = write_checksums(dir, &prefixed)?;
     let formula = dir.join("Formula/kaya.rb");
     let manifest = dir.join("bucket/kaya.json");
 
@@ -200,33 +215,27 @@ fn scripts_accept_sha256sum_dot_prefix() {
         ("update-homebrew.py", &formula),
         ("update-scoop.py", &manifest),
     ] {
-        let result = run_script(script, out, &checksums_path);
+        let result = run_script(script, out, &checksums_path)?;
         assert!(
             result.status.success(),
             "{script} rejected ./ prefixed checksums: {}",
             String::from_utf8_lossy(&result.stderr)
         );
     }
-    assert!(
-        std::fs::read_to_string(&formula)
-            .unwrap()
-            .contains(&sha("4444"))
-    );
-    assert!(
-        std::fs::read_to_string(&manifest)
-            .unwrap()
-            .contains(&sha("5555"))
-    );
+    assert!(std::fs::read_to_string(&formula)?.contains(&sha("4444")));
+    assert!(std::fs::read_to_string(&manifest)?.contains(&sha("5555")));
+
+    Ok(())
 }
 
 /// The workflow derives VERSION from TAG, but an out-of-band call must not be
 /// able to write a formula/manifest whose URLs point at a tag that does not
 /// carry these artifacts.
 #[test]
-fn both_scripts_reject_tag_version_mismatch() {
-    let tmp = tempdir();
+fn both_scripts_reject_tag_version_mismatch() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempdir()?;
     let dir = tmp.path();
-    let checksums_path = write_checksums(dir, &checksums(DIGESTS));
+    let checksums_path = write_checksums(dir, &checksums(DIGESTS))?;
     let formula = dir.join("Formula/kaya.rb");
     let manifest = dir.join("bucket/kaya.json");
 
@@ -234,7 +243,7 @@ fn both_scripts_reject_tag_version_mismatch() {
         ("update-homebrew.py", &formula),
         ("update-scoop.py", &manifest),
     ] {
-        let result = run_script_with_tag(script, out, &checksums_path, "v9.9.9");
+        let result = run_script_with_tag(script, out, &checksums_path, "v9.9.9")?;
         assert!(
             !result.status.success(),
             "{script} accepted a mismatched tag"
@@ -249,13 +258,15 @@ fn both_scripts_reject_tag_version_mismatch() {
             "{script} wrote output despite a mismatched tag"
         );
     }
+
+    Ok(())
 }
 
 #[test]
-fn both_scripts_rerender_identical_bytes() {
-    let tmp = tempdir();
+fn both_scripts_rerender_identical_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempdir()?;
     let dir = tmp.path();
-    let checksums_path = write_checksums(dir, &checksums(DIGESTS));
+    let checksums_path = write_checksums(dir, &checksums(DIGESTS))?;
     let formula = dir.join("Formula/kaya.rb");
     let manifest = dir.join("bucket/kaya.json");
 
@@ -265,13 +276,11 @@ fn both_scripts_rerender_identical_bytes() {
         } else {
             &manifest
         };
-        assert!(run_script(script, out, &checksums_path).status.success());
-        let first = std::fs::read(out).unwrap();
-        assert!(run_script(script, out, &checksums_path).status.success());
-        assert_eq!(
-            first,
-            std::fs::read(out).unwrap(),
-            "{script} is not idempotent"
-        );
+        assert!(run_script(script, out, &checksums_path)?.status.success());
+        let first = std::fs::read(out)?;
+        assert!(run_script(script, out, &checksums_path)?.status.success());
+        assert_eq!(first, std::fs::read(out)?, "{script} is not idempotent");
     }
+
+    Ok(())
 }

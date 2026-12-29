@@ -1,6 +1,7 @@
 //! Shared fixtures, constants, and tree readers for the publication suite.
 
 use std::collections::BTreeMap;
+use std::error::Error;
 use std::fs;
 use std::path::Path;
 
@@ -185,63 +186,59 @@ pub(crate) fn collection(name: &str) -> Decl {
 }
 
 /// Every regular file under `root`, keyed by its relative path.
-pub(crate) fn read_tree(root: &Path) -> BTreeMap<String, Vec<u8>> {
-    fn walk(root: &Path, dir: &Path, files: &mut BTreeMap<String, Vec<u8>>) {
-        let mut paths: Vec<_> = fs::read_dir(dir)
-            .expect("publication tree is readable")
-            .map(|entry| entry.expect("directory entry is readable").path())
-            .collect();
+pub(crate) fn read_tree(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, Box<dyn Error>> {
+    fn walk(
+        root: &Path,
+        dir: &Path,
+        files: &mut BTreeMap<String, Vec<u8>>,
+    ) -> Result<(), Box<dyn Error>> {
+        let mut paths: Vec<_> = fs::read_dir(dir)?
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect::<Result<Vec<_>, _>>()?;
         paths.sort();
         for path in paths {
             if path.is_dir() {
-                walk(root, &path, files);
+                walk(root, &path, files)?;
             } else {
-                let relative = path
-                    .strip_prefix(root)
-                    .expect("tree paths stay under the output root")
-                    .to_string_lossy()
-                    .into_owned();
-                files.insert(relative, fs::read(&path).expect("tree file is readable"));
+                let relative = path.strip_prefix(root)?.to_string_lossy().into_owned();
+                files.insert(relative, fs::read(&path)?);
             }
         }
+        Ok(())
     }
 
     let mut files = BTreeMap::new();
-    walk(root, root, &mut files);
-    files
+    walk(root, root, &mut files)?;
+    Ok(files)
 }
 
 /// The Markdown pages of a built tree, keyed by relative path.
-pub(crate) fn markdown(tree: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String, String> {
-    tree.iter()
-        .filter(|(path, _)| path.ends_with(".md"))
-        .map(|(path, bytes)| {
-            (
-                (*path).clone(),
-                String::from_utf8((*bytes).clone()).expect("generated pages are UTF-8"),
-            )
-        })
-        .collect()
+pub(crate) fn markdown(
+    tree: &BTreeMap<String, Vec<u8>>,
+) -> Result<BTreeMap<String, String>, Box<dyn Error>> {
+    let mut pages = BTreeMap::new();
+    for (path, bytes) in tree.iter().filter(|(path, _)| path.ends_with(".md")) {
+        pages.insert((*path).clone(), String::from_utf8(bytes.clone())?);
+    }
+    Ok(pages)
 }
 
-pub(crate) fn assert_no_writes(out: &Path) {
+pub(crate) fn assert_no_writes(out: &Path) -> Result<(), Box<dyn Error>> {
     assert!(
         !out.join("publication.json").exists(),
         "a refused build must not write the export"
     );
-    let entries: Vec<_> = fs::read_dir(out)
-        .expect("the pre-created output directory is readable")
-        .collect();
+    let entries: Vec<_> = fs::read_dir(out)?.collect();
     assert!(
         entries.is_empty(),
         "a refused build must not write a single page"
     );
+    Ok(())
 }
 
 /// The body of the single generated block named `block` in `document`.
-pub(crate) fn block_body(document: &str, block: &str) -> String {
-    let mut bodies = scan(document)
-        .expect("a written page has a valid managed-block grammar")
+pub(crate) fn block_body(document: &str, block: &str) -> Result<String, Box<dyn Error>> {
+    let mut bodies = scan(document)?
         .into_iter()
         .filter_map(|entry| match entry.kind {
             BlockKind::Generated(name) if name == block => Some(entry.body),
@@ -254,7 +251,7 @@ pub(crate) fn block_body(document: &str, block: &str) -> String {
         bodies.next().is_none(),
         "the page carries exactly one {block} block: {document}"
     );
-    body
+    Ok(body)
 }
 
 /// The bytes `replace_generated` produces for a new page with `body`.
@@ -320,8 +317,11 @@ pub(crate) fn object_keys(value: &Value) -> Vec<&str> {
 
 /// The project-site package block: a heading plus exactly one row per member,
 /// in order.
-pub(crate) fn assert_package_member_rows(package_page: &str, expected_rows: &[&str]) {
-    let package_body = block_body(package_page, "publication.package.project-site");
+pub(crate) fn assert_package_member_rows(
+    package_page: &str,
+    expected_rows: &[&str],
+) -> Result<(), Box<dyn Error>> {
+    let package_body = block_body(package_page, "publication.package.project-site")?;
     let rows: Vec<&str> = package_body
         .lines()
         .filter(|line| !line.is_empty())
@@ -341,4 +341,5 @@ pub(crate) fn assert_package_member_rows(package_page: &str, expected_rows: &[&s
             "the package lists its members: {package_page}"
         );
     }
+    Ok(())
 }

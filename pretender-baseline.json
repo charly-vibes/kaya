@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "adopted_at": "2026-12-29T16:48:52Z",
+  "adopted_at": "2026-12-29T18:18:26Z",
   "finding_ids": [
     "build.rs::::mut_ratio",
     "src/commands/capture.rs::::mut_ratio",
@@ -17,6 +17,7 @@
     "src/publication/render.rs::::mut_ratio",
     "src/publication/source.rs::::mut_ratio",
     "src/verification/facts.rs::::mut_ratio",
+    "tests/cli_pipeline.rs::::file_lines",
     "tests/common/mod.rs::::mut_ratio",
     "tests/publications/common.rs::::mut_ratio"
   ]

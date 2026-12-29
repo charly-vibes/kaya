@@ -26,6 +26,8 @@ const HANDOFF_FILE: &str = "handoff.md";
 const SPEC_ID: &str = "kaya.documents.reuse_reference_only";
 const ENTRY_ID: &str = "ea5b862dffa6ed8e778b8d7624e03bff7b6b1f7061c61cc0742c732a5a15ff36";
 
+type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
+
 fn source(id: &str, reference: &str) -> SourceRef {
     SourceRef {
         id: id.to_owned(),
@@ -34,47 +36,53 @@ fn source(id: &str, reference: &str) -> SourceRef {
 }
 
 /// Add one namespace-qualified node carrying `attributes`.
-fn node(builder: &mut GraphBuilder, id: &str, entity: EntityType, attributes: Value) {
+fn node(
+    builder: &mut GraphBuilder,
+    id: &str,
+    entity: EntityType,
+    attributes: Value,
+) -> TestResult<()> {
     builder
         .entity(id, entity, attributes)
-        .expect("node id is namespace-qualified");
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// A graph with one node, for the refusal and blank-attribute cases.
-fn graph_with(id: &str, entity: EntityType, attributes: Value) -> Graph {
+fn graph_with(id: &str, entity: EntityType, attributes: Value) -> TestResult<Graph> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, id, entity, attributes);
-    builder.build().expect("a one-node graph builds")
+    node(&mut builder, id, entity, attributes)?;
+    Ok(builder.build().map_err(|e| e.to_string())?)
 }
 
 /// A graph holding each reference-bearing node shape.
-fn reference_graph() -> Graph {
+fn reference_graph() -> TestResult<Graph> {
     let mut builder = GraphBuilder::new();
     node(
         &mut builder,
         "alpha/Source/spec",
         EntityType::Source,
         json!({ "spec": SPEC_ID }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Source/entry",
         EntityType::Source,
         json!({ "entry": ENTRY_ID }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Source/revision",
         EntityType::Source,
         json!({ "path": "src/main.rs", "commit": "9f2c1a" }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Source/blank",
         EntityType::Source,
         json!({ "spec": "   ", "entry": "", "path": "  ", "commit": "  " }),
-    );
-    builder.build().expect("the reference graph builds")
+    )?;
+    Ok(builder.build().map_err(|e| e.to_string())?)
 }
 
 /// The directory the reuse documents are projected under.
@@ -82,60 +90,59 @@ fn out_dir(dir: &TempDir) -> PathBuf {
     dir.path().join("docs").join("research")
 }
 
-fn read(path: &Path) -> String {
-    fs::read_to_string(path)
-        .unwrap_or_else(|error| panic!("{} is readable: {error}", path.display()))
+fn read(path: &Path) -> TestResult<String> {
+    Ok(fs::read_to_string(path)?)
 }
 
 /// The sorted file names directly under `out`.
-fn file_names(out: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(out)
-        .unwrap_or_else(|error| panic!("{} is readable: {error}", out.display()))
+fn file_names(out: &Path) -> TestResult<Vec<String>> {
+    let mut names: Vec<String> = fs::read_dir(out)?
         .map(|entry| {
-            entry
-                .expect("directory entry is readable")
+            let name = entry?
                 .file_name()
                 .into_string()
-                .expect("file name is UTF-8")
+                .map_err(|_| "file name is UTF-8")?;
+            Ok(name)
         })
-        .collect();
+        .collect::<Result<Vec<String>, Box<dyn std::error::Error>>>()?;
     names.sort();
-    names
+    Ok(names)
 }
 
 /// The exact bytes of one generated block, markers excluded.
-fn body<'a>(document: &'a str, block_name: &str) -> &'a str {
+fn body<'a>(document: &'a str, block_name: &str) -> TestResult<&'a str> {
     let begin = format!("<!-- kaya:begin generated:{block_name} -->");
     let end = format!("<!-- kaya:end generated:{block_name} -->");
-    let mut start = document
-        .find(&begin)
-        .unwrap_or_else(|| panic!("document lacks the {block_name} begin marker:\n{document}"))
-        + begin.len();
+    let mut start = document.find(&begin).ok_or(format!(
+        "document lacks the {block_name} begin marker:\n{document}"
+    ))? + begin.len();
     if document[start..].starts_with('\n') {
         start += 1;
     }
-    let length = document[start..]
-        .find(&end)
-        .unwrap_or_else(|| panic!("document lacks the {block_name} end marker:\n{document}"));
-    &document[start..start + length]
+    let length = document[start..].find(&end).ok_or(format!(
+        "document lacks the {block_name} end marker:\n{document}"
+    ))?;
+    Ok(&document[start..start + length])
 }
 
 #[track_caller]
-fn assert_block(document: &str, block_name: &str, expected: &[&str]) {
+fn assert_block(document: &str, block_name: &str, expected: &[&str]) -> TestResult<()> {
     assert_eq!(
-        body(document, block_name),
+        body(document, block_name)?,
         format!("{}\n", expected.join("\n")),
         "the {block_name} block renders exactly these rows"
     );
+    Ok(())
 }
 
-fn built_inputs(graph: &Graph) -> Inputs {
-    inputs(graph).expect("well-formed attributes project")
+fn built_inputs(graph: &Graph) -> TestResult<Inputs> {
+    Ok(inputs(graph).map_err(|e| e.to_string())?)
 }
 
 #[test]
-fn inputs_select_spec_and_entry_references() {
-    let selected = built_inputs(&reference_graph());
+fn inputs_select_spec_and_entry_references() -> TestResult<()> {
+    let graph = reference_graph()?;
+    let selected = built_inputs(&graph)?;
 
     // A specodelic spec id and a turu entry id each select their own kind; a
     // blank attribute selects nothing, and path+commit still selects a
@@ -157,12 +164,8 @@ fn inputs_select_spec_and_entry_references() {
     );
 
     // A present non-string spec is a labeled refusal naming node and attribute.
-    let error = inputs(&graph_with(
-        "alpha/Source/bad",
-        EntityType::Source,
-        json!({ "spec": 7 }),
-    ))
-    .expect_err("a non-string spec is refused");
+    let bad = graph_with("alpha/Source/bad", EntityType::Source, json!({ "spec": 7 }))?;
+    let error = inputs(&bad).err().ok_or("a non-string spec is refused")?;
     assert_eq!(error.label, LABEL_REUSE_ATTRIBUTE);
     assert!(
         error.message.contains("alpha/Source/bad") && error.message.contains("\"spec\""),
@@ -171,17 +174,17 @@ fn inputs_select_spec_and_entry_references() {
     );
 
     // The same refusal applies to `entry`.
-    let error = inputs(&graph_with(
+    let bad = graph_with(
         "alpha/Source/bad",
         EntityType::Source,
         json!({ "entry": true }),
-    ))
-    .expect_err("a non-string entry is refused");
+    )?;
+    let error = inputs(&bad).err().ok_or("a non-string entry is refused")?;
     assert_eq!(error.label, LABEL_REUSE_ATTRIBUTE);
     assert!(error.message.contains("\"entry\""), "{}", error.message);
 
     // The three selections are independent: one source may carry all of them.
-    let combined = built_inputs(&graph_with(
+    let combined_graph = graph_with(
         "alpha/Source/all",
         EntityType::Source,
         json!({
@@ -190,7 +193,8 @@ fn inputs_select_spec_and_entry_references() {
             "path": "src/lib.rs",
             "commit": "abc123",
         }),
-    ));
+    )?;
+    let combined = built_inputs(&combined_graph)?;
     assert_eq!(combined.specs, vec![source("alpha/Source/all", "spec-x")]);
     assert_eq!(
         combined.entries,
@@ -201,25 +205,28 @@ fn inputs_select_spec_and_entry_references() {
         vec![source("alpha/Source/all", "src/lib.rs@abc123")],
         "a source carrying every reference contributes one row to each kind"
     );
+    Ok(())
 }
 
 #[test]
-fn technical_reference_renders_spec_ids() {
-    let dir = TempDir::new().expect("temp dir");
+fn technical_reference_renders_spec_ids() -> TestResult<()> {
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
 
-    let built = build(&built_inputs(&reference_graph()), &out).expect("references build");
+    let graph = reference_graph()?;
+    let inputs = built_inputs(&graph)?;
+    let built = build(&inputs, &out).map_err(|e| e.to_string())?;
 
-    let document = read(&out.join(TECHNICAL_REFERENCE_FILE));
+    let document = read(&out.join(TECHNICAL_REFERENCE_FILE))?;
     assert_block(
         &document,
         TECHNICAL_REFERENCE_BLOCK,
         &["### Specs", &format!("- alpha/Source/spec — {SPEC_ID}")],
-    );
+    )?;
 
     assert_eq!(
-        file_names(&out),
+        file_names(&out)?,
         vec![
             KNOWLEDGE_BRIEF_FILE.to_owned(),
             REPRODUCTION_FILE.to_owned(),
@@ -249,37 +256,39 @@ fn technical_reference_renders_spec_ids() {
             .all(|entry| entry.reason == REASON_NO_RECORDS),
         "empty kinds carry the no-records reason"
     );
+    Ok(())
 }
 
 #[test]
-fn knowledge_brief_names_every_entry_id() {
-    let dir = TempDir::new().expect("temp dir");
+fn knowledge_brief_names_every_entry_id() -> TestResult<()> {
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
     let mut builder = GraphBuilder::new();
     node(
         &mut builder,
         "alpha/Source/b",
         EntityType::Source,
         json!({ "entry": "bbbb" }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Source/a",
         EntityType::Source,
         json!({ "entry": "aaaa" }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Artifact/not-a-source",
         EntityType::Artifact,
         json!({ "entry": "cccc" }),
-    );
+    )?;
+    let graph = builder.build().map_err(|e| e.to_string())?;
 
-    let built = build(&built_inputs(&builder.build().expect("graph builds")), &out)
-        .expect("knowledge briefs build");
+    let inputs = built_inputs(&graph)?;
+    let built = build(&inputs, &out).map_err(|e| e.to_string())?;
 
-    let document = read(&out.join(KNOWLEDGE_BRIEF_FILE));
+    let document = read(&out.join(KNOWLEDGE_BRIEF_FILE))?;
     assert_block(
         &document,
         KNOWLEDGE_BRIEF_BLOCK,
@@ -288,8 +297,8 @@ fn knowledge_brief_names_every_entry_id() {
             "- alpha/Source/a — aaaa",
             "- alpha/Source/b — bbbb",
         ],
-    );
-    for line in body(&document, KNOWLEDGE_BRIEF_BLOCK)
+    )?;
+    for line in body(&document, KNOWLEDGE_BRIEF_BLOCK)?
         .lines()
         .filter(|line| !line.starts_with("### "))
     {
@@ -306,43 +315,47 @@ fn knowledge_brief_names_every_entry_id() {
         !out.join(TECHNICAL_REFERENCE_FILE).exists(),
         "an empty technical-reference writes no file"
     );
+    Ok(())
 }
 
 #[test]
-fn ledger_gains_no_entity_and_only_markdown_is_written() {
-    let dir = TempDir::new().expect("temp dir");
+fn ledger_gains_no_entity_and_only_markdown_is_written() -> TestResult<()> {
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
     let ledger = dir.path().join(".kaya").join("ledger.jsonl");
-    fs::create_dir_all(ledger.parent().expect("ledger directory")).expect("ledger directory");
+    fs::create_dir_all(ledger.parent().ok_or("ledger directory")?)?;
     let seed = "{\"id\":\"ev-1\",\"schema\":\"kaya.event/v0\"}\n";
-    fs::write(&ledger, seed).expect("seed the ledger");
+    fs::write(&ledger, seed)?;
 
-    let selected = built_inputs(&reference_graph());
+    let graph = reference_graph()?;
+    let selected = built_inputs(&graph)?;
     let before = selected.clone();
-    build(&selected, &out).expect("build");
+    build(&selected, &out).map_err(|e| e.to_string())?;
 
     assert_eq!(
         selected, before,
         "building mutates no input reference and creates no entity"
     );
     assert_eq!(
-        fs::read_to_string(&ledger).expect("ledger readable"),
+        fs::read_to_string(&ledger)?,
         seed,
         "the ledger is byte-identical after the build"
     );
+    let names = file_names(&out)?;
     assert!(
-        file_names(&out).iter().all(|name| name.ends_with(".md")),
+        names.iter().all(|name| name.ends_with(".md")),
         "the projection writes markdown only: {:?}",
-        file_names(&out)
+        names
     );
+    Ok(())
 }
 
 #[test]
-fn empty_kinds_are_omitted_once_and_write_no_file() {
-    let dir = TempDir::new().expect("temp dir");
+fn empty_kinds_are_omitted_once_and_write_no_file() -> TestResult<()> {
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    let built = build(&Inputs::default(), &out).expect("an empty projection builds");
+    let built = build(&Inputs::default(), &out).map_err(|e| e.to_string())?;
 
     let omitted: Vec<&str> = built.omitted.iter().map(|entry| entry.kind).collect();
     assert_eq!(
@@ -366,25 +379,27 @@ fn empty_kinds_are_omitted_once_and_write_no_file() {
         !out.exists(),
         "an empty projection writes no document and creates no directory"
     );
+    Ok(())
 }
 
 #[test]
-fn stale_adapter_blocks_are_removed() {
+fn stale_adapter_blocks_are_removed() -> TestResult<()> {
     for (file, block) in [
         (TECHNICAL_REFERENCE_FILE, TECHNICAL_REFERENCE_BLOCK),
         (KNOWLEDGE_BRIEF_FILE, KNOWLEDGE_BRIEF_BLOCK),
     ] {
-        let dir = TempDir::new().expect("temp dir");
+        let dir = TempDir::new()?;
         let out = out_dir(&dir);
-        fs::create_dir_all(&out).expect("output directory");
+        fs::create_dir_all(&out)?;
         let path = out.join(file);
         fs::write(
             &path,
-            format!("<!-- kaya:begin generated:{block} -->\n- old — old\n<!-- kaya:end generated:{block} -->\n"),
-        )
-        .expect("stale document");
+            format!(
+                "<!-- kaya:begin generated:{block} -->\n- old — old\n<!-- kaya:end generated:{block} -->\n"
+            ),
+        )?;
 
-        let built = build(&Inputs::default(), &out).expect("empty projection builds");
+        let built = build(&Inputs::default(), &out).map_err(|e| e.to_string())?;
 
         assert!(!path.exists(), "{file} left blank is deleted");
         assert!(
@@ -392,11 +407,12 @@ fn stale_adapter_blocks_are_removed() {
             "the {block} removal is reported as a recomputation"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn block_names_are_vocabulary_names() {
-    let dir = TempDir::new().expect("temp dir");
+fn block_names_are_vocabulary_names() -> TestResult<()> {
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
     let expected = [
         (
@@ -435,16 +451,18 @@ fn block_names_are_vocabulary_names() {
             *block,
             "the block name is the vocabulary name"
         );
+        let suffix = block.rsplit('.').next().ok_or("a block name suffix")?;
         assert_eq!(
-            Kind::parse(block.rsplit('.').next().expect("a suffix")),
+            Kind::parse(suffix),
             Some(kind),
             "the block name parses back to its kind"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn authored_bytes_survive_around_new_blocks() {
+fn authored_bytes_survive_around_new_blocks() -> TestResult<()> {
     let cases = [
         (
             TECHNICAL_REFERENCE_FILE,
@@ -460,25 +478,28 @@ fn authored_bytes_survive_around_new_blocks() {
         ),
     ];
 
+    let graph = reference_graph()?;
+    let inputs = built_inputs(&graph)?;
     for (file, block, heading, row) in cases {
-        let dir = TempDir::new().expect("temp dir");
+        let dir = TempDir::new()?;
         let out = out_dir(&dir);
-        fs::create_dir_all(&out).expect("output directory");
+        fs::create_dir_all(&out)?;
         let path = out.join(file);
         let authored = concat!(
             "# Technical reference\n\n",
             "<!-- kaya:authored -->\nPinned by hand.\n<!-- kaya:end authored -->\n\n",
             "<!-- other-tool:begin -->\nforeign\n<!-- other-tool:end -->\n",
         );
-        fs::write(&path, authored).expect("authored document");
+        fs::write(&path, authored)?;
 
-        build(&built_inputs(&reference_graph()), &out).expect("build");
+        build(&inputs, &out).map_err(|e| e.to_string())?;
 
-        let document = read(&path);
+        let document = read(&path)?;
         assert!(
             document.starts_with(authored),
             "authored and foreign bytes survive in {file}: {document}"
         );
-        assert_block(&document, block, &[heading, &row]);
+        assert_block(&document, block, &[heading, &row])?;
     }
+    Ok(())
 }

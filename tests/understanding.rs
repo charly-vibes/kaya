@@ -17,24 +17,43 @@ use kaya::projection::report::{
 
 const UNDERSTANDING: &str = "docs/research/understanding.md";
 
-fn node(builder: &mut GraphBuilder, id: &str, entity: EntityType, attributes: Value) {
-    builder
-        .entity(id, entity, attributes)
-        .expect("node id is namespace-qualified");
+fn node(
+    builder: &mut GraphBuilder,
+    id: &str,
+    entity: EntityType,
+    attributes: Value,
+) -> Result<(), Box<dyn std::error::Error>> {
+    builder.entity(id, entity, attributes)?;
+    Ok(())
 }
 
-fn bare(builder: &mut GraphBuilder, id: &str, entity: EntityType) {
-    node(builder, id, entity, json!({}));
+fn bare(
+    builder: &mut GraphBuilder,
+    id: &str,
+    entity: EntityType,
+) -> Result<(), Box<dyn std::error::Error>> {
+    node(builder, id, entity, json!({}))?;
+    Ok(())
 }
 
-fn titled(builder: &mut GraphBuilder, id: &str, entity: EntityType, title: &str) {
-    node(builder, id, entity, json!({ "title": title }));
+fn titled(
+    builder: &mut GraphBuilder,
+    id: &str,
+    entity: EntityType,
+    title: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    node(builder, id, entity, json!({ "title": title }))?;
+    Ok(())
 }
 
-fn edge(builder: &mut GraphBuilder, relationship: Relationship, from: &str, to: &str) {
-    builder
-        .relationship(relationship, from, to)
-        .expect("relationship direction follows the grammar");
+fn edge(
+    builder: &mut GraphBuilder,
+    relationship: Relationship,
+    from: &str,
+    to: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    builder.relationship(relationship, from, to)?;
+    Ok(())
 }
 
 /// The staleness marker a decision without `cites` edges carries: global
@@ -45,7 +64,7 @@ fn stale_marker(decision_id: &str) -> String {
 
 /// Findings, observations, and claims alongside records that the understanding
 /// family must never render: a run and the artifact it produced.
-fn graph_with_observed_records_only() -> Graph {
+fn graph_with_observed_records_only() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     // Insertion order is deliberately not id order.
     titled(
@@ -53,73 +72,73 @@ fn graph_with_observed_records_only() -> Graph {
         "p/Finding/f2",
         EntityType::Finding,
         "Second finding",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Finding/f1",
         EntityType::Finding,
         "First finding",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Observation/o1",
         EntityType::Observation,
         "Latency fell",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Claim/c1",
         EntityType::Claim,
         "Cache is cold",
-    );
+    )?;
     // A claim without a title renders its key.
-    bare(&mut builder, "p/Claim/c2", EntityType::Claim);
-    titled(&mut builder, "p/Run/r1", EntityType::Run, "run one");
+    bare(&mut builder, "p/Claim/c2", EntityType::Claim)?;
+    titled(&mut builder, "p/Run/r1", EntityType::Run, "run one")?;
     node(
         &mut builder,
         "p/Artifact/a1",
         EntityType::Artifact,
         json!({ "kind": "reports", "path": "target/report.json" }),
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build()?)
 }
 
 /// The decision record's sources: decisions, the findings they influenced, and
 /// the source revision backing them.
-fn graph_with_decisions_and_evidence() -> Graph {
+fn graph_with_decisions_and_evidence() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     titled(
         &mut builder,
         "p/Decision/d2",
         EntityType::Decision,
         "Defer the migration",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Decision/d1",
         EntityType::Decision,
         "Ship the cache",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Finding/f1",
         EntityType::Finding,
         "Cache hit rate rose",
-    );
+    )?;
     // A finding without a title renders its key.
-    bare(&mut builder, "p/Finding/f2", EntityType::Finding);
+    bare(&mut builder, "p/Finding/f2", EntityType::Finding)?;
     node(
         &mut builder,
         "p/Source/src2",
         EntityType::Source,
         json!({ "path": "docs/notes.md", "commit": "def456" }),
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src1",
         EntityType::Source,
         json!({ "path": "src/cache.rs", "commit": "abc123" }),
-    );
+    )?;
 
     // One finding influenced by two decisions keeps one evidence row per
     // reference, ordered by id then reference.
@@ -128,330 +147,330 @@ fn graph_with_decisions_and_evidence() -> Graph {
         Relationship::Influences,
         "p/Decision/d1",
         "p/Finding/f1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Influences,
         "p/Decision/d2",
         "p/Finding/f1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Influences,
         "p/Decision/d1",
         "p/Finding/f2",
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build()?)
 }
 
 /// Two decisions whose evidence must be scoped: each cites its own Source,
 /// one Source is cited by both decisions, one complete Source is cited by
 /// nothing, and one incomplete Source is cited (a cite cannot resurrect a
 /// missing `path` or `commit` half).
-fn graph_with_scoped_decision_evidence() -> Graph {
+fn graph_with_scoped_decision_evidence() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     titled(
         &mut builder,
         "p/Decision/d1",
         EntityType::Decision,
         "Ship the cache",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Decision/d2",
         EntityType::Decision,
         "Defer the migration",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Finding/f1",
         EntityType::Finding,
         "Cache hit rate rose",
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src1",
         EntityType::Source,
         json!({ "path": "src/cache.rs", "commit": "abc123" }),
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src2",
         EntityType::Source,
         json!({ "path": "docs/notes.md", "commit": "def456" }),
-    );
+    )?;
     // Cited by both decisions: one evidence row per citing decision.
     node(
         &mut builder,
         "p/Source/src3",
         EntityType::Source,
         json!({ "path": "shared/notes.md", "commit": "789aaa" }),
-    );
+    )?;
     // Complete but cited by no decision: no row, no source-map entry.
     node(
         &mut builder,
         "p/Source/src4",
         EntityType::Source,
         json!({ "path": "reports/x.md", "commit": "111bbb" }),
-    );
+    )?;
     // Cited but incomplete: still skipped entirely.
     node(
         &mut builder,
         "p/Source/src5",
         EntityType::Source,
         json!({ "path": "src/only-path.rs" }),
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Influences,
         "p/Decision/d1",
         "p/Finding/f1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Cites,
         "p/Decision/d1",
         "p/Source/src1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Cites,
         "p/Decision/d2",
         "p/Source/src2",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Cites,
         "p/Decision/d1",
         "p/Source/src3",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Cites,
         "p/Decision/d2",
         "p/Source/src3",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Cites,
         "p/Decision/d1",
         "p/Source/src5",
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build()?)
 }
 
 /// One decision cites a Source; a second decision cites nothing, so its own
 /// evidence stays ledger-global and is marked.
-fn graph_with_mixed_decision_evidence() -> Graph {
+fn graph_with_mixed_decision_evidence() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     titled(
         &mut builder,
         "p/Decision/d1",
         EntityType::Decision,
         "Ship the cache",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Decision/d2",
         EntityType::Decision,
         "Defer the migration",
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src1",
         EntityType::Source,
         json!({ "path": "src/cache.rs", "commit": "abc123" }),
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src2",
         EntityType::Source,
         json!({ "path": "docs/notes.md", "commit": "def456" }),
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Cites,
         "p/Decision/d1",
         "p/Source/src1",
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build()?)
 }
 
 /// A decision with no Source at all: the record renders no evidence section.
-fn graph_with_decisions_only() -> Graph {
+fn graph_with_decisions_only() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     titled(
         &mut builder,
         "p/Decision/d1",
         EntityType::Decision,
         "Ship the cache",
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build()?)
 }
 
 /// One decision citing the same Source twice and an incomplete Source: the
 /// duplicate renders one row, the incomplete citation renders none.
-fn graph_with_duplicate_and_incomplete_citations() -> Graph {
+fn graph_with_duplicate_and_incomplete_citations() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     titled(
         &mut builder,
         "p/Decision/d1",
         EntityType::Decision,
         "Ship the cache",
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src1",
         EntityType::Source,
         json!({ "path": "src/cache.rs", "commit": "abc123" }),
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src2",
         EntityType::Source,
         json!({ "path": "src/only-path.rs" }),
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Cites,
         "p/Decision/d1",
         "p/Source/src1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Cites,
         "p/Decision/d1",
         "p/Source/src1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Cites,
         "p/Decision/d1",
         "p/Source/src2",
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build()?)
 }
 
 /// One finding: the findings block renders and the decision record is empty.
-fn graph_with_findings_only() -> Graph {
+fn graph_with_findings_only() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     titled(
         &mut builder,
         "p/Finding/f1",
         EntityType::Finding,
         "Only finding",
-    );
-    builder.build().expect("graph is valid")
+    )?;
+    Ok(builder.build()?)
 }
 
 /// Every understanding kind has records, so both blocks render.
-fn graph_with_both_kinds() -> Graph {
+fn graph_with_both_kinds() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     titled(
         &mut builder,
         "p/Decision/d1",
         EntityType::Decision,
         "Ship the cache",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Finding/f1",
         EntityType::Finding,
         "Cache hit rate rose",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Observation/o1",
         EntityType::Observation,
         "Latency fell",
-    );
+    )?;
     titled(
         &mut builder,
         "p/Claim/c1",
         EntityType::Claim,
         "Cold caches read slower",
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src1",
         EntityType::Source,
         json!({ "path": "src/cache.rs", "commit": "abc123" }),
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Influences,
         "p/Decision/d1",
         "p/Finding/f1",
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build()?)
 }
 
 /// A decision backed by one complete Source and an assortment of Sources that
 /// cannot be cited: only path, only commit, blank parts, and non-string parts.
-fn graph_with_incomplete_sources() -> Graph {
+fn graph_with_incomplete_sources() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     titled(
         &mut builder,
         "p/Decision/d1",
         EntityType::Decision,
         "Ship the cache",
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src1",
         EntityType::Source,
         json!({ "path": "src/cache.rs", "commit": "abc123" }),
-    );
+    )?;
     // Missing half the reference.
     node(
         &mut builder,
         "p/Source/src2",
         EntityType::Source,
         json!({ "path": "src/only-path.rs" }),
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src3",
         EntityType::Source,
         json!({ "commit": "def456" }),
-    );
+    )?;
     // Present but blank.
     node(
         &mut builder,
         "p/Source/src4",
         EntityType::Source,
         json!({ "path": "   ", "commit": "abc123" }),
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src5",
         EntityType::Source,
         json!({ "path": "src/blank-commit.rs", "commit": "  " }),
-    );
+    )?;
     // Present but not a string.
     node(
         &mut builder,
         "p/Source/src6",
         EntityType::Source,
         json!({ "path": 7, "commit": "abc123" }),
-    );
+    )?;
     node(
         &mut builder,
         "p/Source/src7",
         EntityType::Source,
         json!({ "path": "src/number-commit.rs", "commit": 9 }),
-    );
-    builder.build().expect("graph is valid")
+    )?;
+    Ok(builder.build()?)
 }
 
-fn document_path(dir: &TempDir) -> PathBuf {
+fn document_path(dir: &TempDir) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let path = dir.path().join(UNDERSTANDING);
-    fs::create_dir_all(path.parent().expect("document has a parent")).expect("research directory");
-    path
+    fs::create_dir_all(path.parent().ok_or("document has no parent")?)?;
+    Ok(path)
 }
 
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).expect("projection file exists")
+fn read(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    Ok(fs::read_to_string(path)?)
 }
 
 fn begin(name: &str) -> String {
@@ -509,14 +528,14 @@ Tail prose.
 ";
 
 #[test]
-fn findings_and_analysis_renders_admissible_records_only() {
-    let dir = TempDir::new().expect("temp dir");
+fn findings_and_analysis_renders_admissible_records_only() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = TempDir::new()?;
     let path = dir.path().join("understanding.md");
 
-    let built = build_understanding(&graph_with_observed_records_only(), &path)
-        .expect("understanding builds");
+    let built = build_understanding(&graph_with_observed_records_only()?, &path)?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
         block_lines(&after, FINDINGS_BLOCK),
         lines(&[
@@ -574,6 +593,7 @@ fn findings_and_analysis_renders_admissible_records_only() {
         }],
         "the empty decision record is reported, never rendered"
     );
+    Ok(())
 }
 
 #[test]
@@ -591,14 +611,14 @@ fn block_constants_are_the_kind_block_names() {
 }
 
 #[test]
-fn incomplete_sources_never_render_or_enter_the_source_map() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn incomplete_sources_never_render_or_enter_the_source_map()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    let built =
-        build_understanding(&graph_with_incomplete_sources(), &path).expect("understanding builds");
+    let built = build_understanding(&graph_with_incomplete_sources()?, &path)?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
         block_lines(&after, DECISION_BLOCK),
         lines(&[
@@ -633,17 +653,18 @@ fn incomplete_sources_never_render_or_enter_the_source_map() {
         "an incomplete Source alone never conjures the findings block: {:?}",
         built.summary.sources
     );
+    Ok(())
 }
 
 #[test]
-fn decision_record_renders_decisions_and_evidence_references() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn decision_record_renders_decisions_and_evidence_references()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    let built = build_understanding(&graph_with_decisions_and_evidence(), &path)
-        .expect("understanding builds");
+    let built = build_understanding(&graph_with_decisions_and_evidence()?, &path)?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
         block_lines(&after, DECISION_BLOCK),
         lines(&[
@@ -722,17 +743,18 @@ fn decision_record_renders_decisions_and_evidence_references() {
         "the decision record's source map traces decisions and evidence: {:?}",
         built.summary.sources
     );
+    Ok(())
 }
 
 #[test]
-fn decision_evidence_lists_only_sources_the_decision_cites() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn decision_evidence_lists_only_sources_the_decision_cites()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    let built = build_understanding(&graph_with_scoped_decision_evidence(), &path)
-        .expect("understanding builds");
+    let built = build_understanding(&graph_with_scoped_decision_evidence()?, &path)?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
         block_lines(&after, DECISION_BLOCK),
         lines(&[
@@ -776,17 +798,18 @@ fn decision_evidence_lists_only_sources_the_decision_cites() {
         "the source map traces decisions and cited sources only: {:?}",
         built.summary.sources
     );
+    Ok(())
 }
 
 #[test]
-fn mixed_ledger_scopes_the_cited_decision_and_marks_the_uncited_one() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn mixed_ledger_scopes_the_cited_decision_and_marks_the_uncited_one()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    let built = build_understanding(&graph_with_mixed_decision_evidence(), &path)
-        .expect("understanding builds");
+    let built = build_understanding(&graph_with_mixed_decision_evidence()?, &path)?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
         block_lines(&after, DECISION_BLOCK),
         lines(&[
@@ -813,17 +836,17 @@ fn mixed_ledger_scopes_the_cited_decision_and_marks_the_uncited_one() {
         "the source map traces both decisions and every rendered source: {:?}",
         built.summary.sources
     );
+    Ok(())
 }
 
 #[test]
-fn decisions_only_ledger_renders_no_evidence_section() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn decisions_only_ledger_renders_no_evidence_section() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    let built =
-        build_understanding(&graph_with_decisions_only(), &path).expect("understanding builds");
+    let built = build_understanding(&graph_with_decisions_only()?, &path)?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
         block_lines(&after, DECISION_BLOCK),
         lines(&["### Decisions", "- p/Decision/d1 — Ship the cache"]),
@@ -839,17 +862,18 @@ fn decisions_only_ledger_renders_no_evidence_section() {
         "only the decision enters the source map: {:?}",
         built.summary.sources
     );
+    Ok(())
 }
 
 #[test]
-fn duplicate_citation_renders_one_row_and_incomplete_citation_renders_none() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn duplicate_citation_renders_one_row_and_incomplete_citation_renders_none()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    let built = build_understanding(&graph_with_duplicate_and_incomplete_citations(), &path)
-        .expect("understanding builds");
+    let built = build_understanding(&graph_with_duplicate_and_incomplete_citations()?, &path)?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
         block_lines(&after, DECISION_BLOCK),
         lines(&[
@@ -871,17 +895,18 @@ fn duplicate_citation_renders_one_row_and_incomplete_citation_renders_none() {
         "the incomplete Source never enters the source map: {:?}",
         built.summary.sources
     );
+    Ok(())
 }
 
 #[test]
-fn source_cited_by_two_decisions_renders_one_row_per_reference() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn source_cited_by_two_decisions_renders_one_row_per_reference()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    let built = build_understanding(&graph_with_scoped_decision_evidence(), &path)
-        .expect("understanding builds");
+    let built = build_understanding(&graph_with_scoped_decision_evidence()?, &path)?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
         block_lines(&after, DECISION_BLOCK),
         lines(&[
@@ -910,17 +935,18 @@ fn source_cited_by_two_decisions_renders_one_row_per_reference() {
         "the source map traces decisions and cited sources only: {:?}",
         built.summary.sources
     );
+    Ok(())
 }
 
 #[test]
-fn pre_relationship_ledger_falls_back_to_global_attribution_with_staleness_marker() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn pre_relationship_ledger_falls_back_to_global_attribution_with_staleness_marker()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    let built = build_understanding(&graph_with_decisions_and_evidence(), &path)
-        .expect("understanding builds");
+    let built = build_understanding(&graph_with_decisions_and_evidence()?, &path)?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert_eq!(
         block_lines(&after, DECISION_BLOCK),
         lines(&[
@@ -963,15 +989,15 @@ fn pre_relationship_ledger_falls_back_to_global_attribution_with_staleness_marke
         "the fallback source map stays ledger-global: {:?}",
         built.summary.sources
     );
+    Ok(())
 }
 
 #[test]
-fn empty_kinds_are_omitted_and_reported() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn empty_kinds_are_omitted_and_reported() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    let built =
-        build_understanding(&graph_with_findings_only(), &path).expect("understanding builds");
+    let built = build_understanding(&graph_with_findings_only()?, &path)?;
 
     let expected = vec![Omitted {
         family: "understanding",
@@ -989,7 +1015,7 @@ fn empty_kinds_are_omitted_and_reported() {
         built.summary.recomputed
     );
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert!(
         after.contains(&begin(FINDINGS_BLOCK)) && after.contains(&end(FINDINGS_BLOCK)),
         "the non-empty kind keeps its block: {after}"
@@ -1010,10 +1036,9 @@ fn empty_kinds_are_omitted_and_reported() {
         begin(DECISION_BLOCK),
         end(DECISION_BLOCK)
     );
-    fs::write(&path, &seeded).expect("seed stale decision block");
+    fs::write(&path, &seeded)?;
 
-    let rebuilt = build_understanding(&graph_with_findings_only(), &path)
-        .expect("rebuild removes the empty kind");
+    let rebuilt = build_understanding(&graph_with_findings_only()?, &path)?;
     assert_eq!(rebuilt.omitted, expected, "the omission is still reported");
     assert_eq!(
         rebuilt.summary.recomputed,
@@ -1028,7 +1053,7 @@ fn empty_kinds_are_omitted_and_reported() {
         rebuilt.summary.unchanged
     );
 
-    let cleaned = read(&path);
+    let cleaned = read(&path)?;
     assert!(
         !cleaned.contains("generated:understanding.decision-record"),
         "the stale decision block is gone: {cleaned}"
@@ -1045,8 +1070,7 @@ fn empty_kinds_are_omitted_and_reported() {
 
     // Once the removal has been applied, the document is stable: a third
     // build rewrites nothing and reports the surviving block unchanged.
-    let third =
-        build_understanding(&graph_with_findings_only(), &path).expect("the third build succeeds");
+    let third = build_understanding(&graph_with_findings_only()?, &path)?;
     assert!(
         third.summary.recomputed.is_empty(),
         "the removal happens once: {:?}",
@@ -1059,26 +1083,24 @@ fn empty_kinds_are_omitted_and_reported() {
         third.summary.unchanged
     );
     assert_eq!(third.omitted, expected, "the omission is still reported");
-    assert_eq!(read(&path), cleaned, "the third build writes no bytes");
+    assert_eq!(read(&path)?, cleaned, "the third build writes no bytes");
+    Ok(())
 }
 
 #[test]
-fn removing_both_kinds_deletes_the_document() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn removing_both_kinds_deletes_the_document() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
 
-    build_understanding(&graph_with_both_kinds(), &path)
-        .expect("seed the document with both kinds");
-    let seeded = read(&path);
+    build_understanding(&graph_with_both_kinds()?, &path)?;
+    let seeded = read(&path)?;
     assert!(
         seeded.contains(&begin(FINDINGS_BLOCK)) && seeded.contains(&begin(DECISION_BLOCK)),
         "the seed carries both generated blocks: {seeded}"
     );
 
-    let empty = GraphBuilder::new()
-        .build()
-        .expect("an empty graph is valid");
-    let removed = build_understanding(&empty, &path).expect("removing both kinds succeeds");
+    let empty = GraphBuilder::new().build()?;
+    let removed = build_understanding(&empty, &path)?;
 
     assert!(
         !path.exists(),
@@ -1118,8 +1140,7 @@ fn removing_both_kinds_deletes_the_document() {
 
     // The deleted document is not a failure on the next build: absence reads
     // as an empty document and an empty graph writes nothing.
-    let again =
-        build_understanding(&empty, &path).expect("a deleted document is treated as absent");
+    let again = build_understanding(&empty, &path)?;
     assert!(
         !path.exists(),
         "an empty build never recreates the document"
@@ -1133,29 +1154,31 @@ fn removing_both_kinds_deletes_the_document() {
         again.omitted, removed.omitted,
         "the omission is reported on every build"
     );
+    Ok(())
 }
 
 #[test]
-fn block_order_is_canonical_and_rebuild_is_byte_identical() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn block_order_is_canonical_and_rebuild_is_byte_identical() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
     // A decision-only document: the kind exists alone, out of canonical order.
     let seeded = format!(
         "{}\n### Decisions\n\n- p/Decision/d9 — Oldest decision\n{}\n",
         begin(DECISION_BLOCK),
         end(DECISION_BLOCK)
     );
-    fs::write(&path, &seeded).expect("seed a decision-only document");
+    fs::write(&path, &seeded)?;
 
-    let built = build_understanding(&graph_with_both_kinds(), &path).expect("understanding builds");
-    let ordered = read(&path);
+    let built = build_understanding(&graph_with_both_kinds()?, &path)?;
+    let ordered = read(&path)?;
 
     let findings_at = ordered
         .find(&begin(FINDINGS_BLOCK))
-        .expect("the findings block renders");
+        .ok_or("findings block marker missing")?;
     let decision_at = ordered
         .find(&begin(DECISION_BLOCK))
-        .expect("the decision block renders");
+        .ok_or("decision block marker missing")?;
     assert!(
         findings_at < decision_at,
         "the findings block precedes the decision block: {ordered}"
@@ -1187,16 +1210,16 @@ fn block_order_is_canonical_and_rebuild_is_byte_identical() {
 
     // The same graph over a fresh path compiles to the same bytes: canonical
     // order is a property of the graph, not of the document it replaced.
-    let fresh_dir = TempDir::new().expect("temp dir");
-    let fresh_path = document_path(&fresh_dir);
-    build_understanding(&graph_with_both_kinds(), &fresh_path).expect("a fresh build succeeds");
+    let fresh_dir = TempDir::new()?;
+    let fresh_path = document_path(&fresh_dir)?;
+    build_understanding(&graph_with_both_kinds()?, &fresh_path)?;
     assert_eq!(
-        read(&fresh_path),
+        read(&fresh_path)?,
         ordered,
         "a fresh build of the same graph is byte-identical"
     );
 
-    let again = build_understanding(&graph_with_both_kinds(), &path).expect("a rebuild succeeds");
+    let again = build_understanding(&graph_with_both_kinds()?, &path)?;
     let mut unchanged = again.summary.unchanged.clone();
     unchanged.sort();
     assert_eq!(
@@ -1209,15 +1232,17 @@ fn block_order_is_canonical_and_rebuild_is_byte_identical() {
         "a rebuild writes nothing: {:?}",
         again.summary.recomputed
     );
+    Ok(())
 }
 
 #[test]
-fn authored_bytes_survive_and_second_build_is_unchanged() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
-    fs::write(&path, AUTHORED_DOC).expect("seed authored document");
+fn authored_bytes_survive_and_second_build_is_unchanged() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
+    fs::write(&path, AUTHORED_DOC)?;
 
-    let built = build_understanding(&graph_with_both_kinds(), &path).expect("understanding builds");
+    let built = build_understanding(&graph_with_both_kinds()?, &path)?;
     let mut recomputed = built.summary.recomputed.clone();
     recomputed.sort();
     assert_eq!(
@@ -1226,7 +1251,7 @@ fn authored_bytes_survive_and_second_build_is_unchanged() {
         "the first build writes both blocks: {recomputed:?}"
     );
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert!(
         after.starts_with("# Understanding notes\n\nIntro prose that must survive.\n"),
         "intro prose survives verbatim: {after}"
@@ -1242,20 +1267,17 @@ fn authored_bytes_survive_and_second_build_is_unchanged() {
         after.contains("<!-- wai:begin -->\nforeign managed block bytes\n<!-- wai:end -->"),
         "foreign managed bytes survive verbatim: {after}"
     );
-    let tail = after
-        .find("Tail prose.\n")
-        .expect("trailing prose survives");
+    let tail = after.find("Tail prose.\n").ok_or("tail prose missing")?;
     let appended = after
         .find(&begin(FINDINGS_BLOCK))
         .min(after.find(&begin(DECISION_BLOCK)))
-        .expect("both blocks are appended");
+        .ok_or("generated block markers missing")?;
     assert!(
         tail < appended,
         "trailing prose stays ahead of the appended blocks: {after}"
     );
 
-    let again =
-        build_understanding(&graph_with_both_kinds(), &path).expect("repeat build succeeds");
+    let again = build_understanding(&graph_with_both_kinds()?, &path)?;
     let mut unchanged = again.summary.unchanged.clone();
     unchanged.sort();
     assert_eq!(
@@ -1272,13 +1294,14 @@ fn authored_bytes_survive_and_second_build_is_unchanged() {
         again.summary.sources, built.summary.sources,
         "recomputing adds no source id and drops none"
     );
-    assert_eq!(read(&path), after, "unchanged bodies mean no rewrite");
+    assert_eq!(read(&path)?, after, "unchanged bodies mean no rewrite");
+    Ok(())
 }
 
 #[test]
-fn legacy_block_is_refused_before_writing() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = document_path(&dir);
+fn legacy_block_is_refused_before_writing() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
+    let path = document_path(&dir)?;
     let legacy_doc = "\
 # Understanding notes
 
@@ -1294,9 +1317,9 @@ My earlier reading of f1.
 - p/Finding/f1 — because
 <!-- kaya:end generated:explanation -->
 ";
-    fs::write(&path, legacy_doc).expect("seed legacy document");
+    fs::write(&path, legacy_doc)?;
 
-    let error = build_understanding(&graph_with_both_kinds(), &path)
+    let error = build_understanding(&graph_with_both_kinds()?, &path)
         .expect_err("a block outside the closed vocabulary is refused");
     assert_eq!(
         error.label, LABEL_LEGACY_BLOCK,
@@ -1307,5 +1330,6 @@ My earlier reading of f1.
         "the refusal names the offending block: {}",
         error.message
     );
-    assert_eq!(read(&path), legacy_doc, "a refused build writes no bytes");
+    assert_eq!(read(&path)?, legacy_doc, "a refused build writes no bytes");
+    Ok(())
 }

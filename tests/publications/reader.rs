@@ -13,13 +13,13 @@ use crate::common::*;
 /// Seed the research tree with an overview document, an index carrying the
 /// first research-map block plus an out-of-vocabulary block, and a handoff
 /// carrying a duplicate research-map block.
-fn seed_vocabulary_files(research: &Path) {
+fn seed_vocabulary_files(research: &Path) -> Result<(), Box<dyn std::error::Error>> {
     let overview = format!(
         "<!-- kaya:begin generated:{OVERVIEW_KIND} -->\n\
          {OVERVIEW_BODY} cites kaya/Overview/o-one\n\
          <!-- kaya:end generated:{OVERVIEW_KIND} -->\n"
     );
-    fs::write(research.join("overview.md"), overview).expect("overview is writable");
+    fs::write(research.join("overview.md"), overview)?;
 
     let index = format!(
         "# Research index\n\n\
@@ -30,38 +30,43 @@ fn seed_vocabulary_files(research: &Path) {
          outside the vocabulary, cites kaya/Orientation/ignored\n\
          <!-- kaya:end generated:orientation.other-block -->\n"
     );
-    fs::write(research.join("index.md"), index).expect("index is writable");
+    fs::write(research.join("index.md"), index)?;
     let handoff = format!(
         "<!-- kaya:begin generated:{MAP_KIND} -->\n\
          handoff map cites kaya/Orientation/h-one\n\
          <!-- kaya:end generated:{MAP_KIND} -->\n"
     );
-    fs::write(research.join("handoff.md"), handoff).expect("handoff is writable");
+    fs::write(research.join("handoff.md"), handoff)?;
+    Ok(())
 }
 
 /// The overview product and the project-site package, built over `docs`.
-fn build_overview_site(tmp: &TempDir, docs: &Documents) -> kaya::publication::Built {
+fn build_overview_site(
+    tmp: &TempDir,
+    docs: &Documents,
+) -> Result<kaya::publication::Built, Box<dyn std::error::Error>> {
     let out = tmp.path().join("out");
     let decls = [
         product("overview", &[OVERVIEW_KIND]),
         package("project-site", &["overview"]),
     ];
-    let built = build(&decls, docs, &out).expect("the overview document backs its product");
+    let built = build(&decls, docs, &out)?;
     assert!(
         out.join("overview.md").exists(),
         "the backed overview page is written"
     );
-    built
+    Ok(built)
 }
 
 #[test]
-fn read_documents_keeps_vocabulary_kinds_first_wins_across_files() {
-    let tmp = TempDir::new().expect("temp dir");
+fn read_documents_keeps_vocabulary_kinds_first_wins_across_files()
+-> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let research = tmp.path().join("research");
-    fs::create_dir_all(research.join("experiments")).expect("research tree is creatable");
-    seed_vocabulary_files(&research);
+    fs::create_dir_all(research.join("experiments"))?;
+    seed_vocabulary_files(&research)?;
 
-    let docs = read_documents(&research).expect("the compiled documents are readable");
+    let docs = read_documents(&research)?;
 
     assert_eq!(
         docs.0.len(),
@@ -108,14 +113,14 @@ fn read_documents_keeps_vocabulary_kinds_first_wins_across_files() {
     );
 
     // The document read from overview.md is the overview product's backing.
-    let built = build_overview_site(&tmp, &docs);
+    let built = build_overview_site(&tmp, &docs)?;
     assert!(
         built.pages.iter().any(|page| page.name == "overview"),
         "the overview product is emitted: {:?}",
         built.pages
     );
     let out = tmp.path().join("out");
-    let page = fs::read_to_string(out.join("overview.md")).expect("the overview page is readable");
+    let page = fs::read_to_string(out.join("overview.md"))?;
     assert!(
         page.contains(OVERVIEW_BODY),
         "the page renders the compiled overview body: {page}"
@@ -125,14 +130,16 @@ fn read_documents_keeps_vocabulary_kinds_first_wins_across_files() {
         "the overview document leaves the product unomitted: {:?}",
         built.omitted
     );
+    Ok(())
 }
 
 // 9. kaya.publications.duplicate_block — one file, one block per name
 #[test]
-fn read_documents_refuses_duplicate_generated_blocks_in_one_file() {
-    let tmp = TempDir::new().expect("temp dir");
+fn read_documents_refuses_duplicate_generated_blocks_in_one_file()
+-> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let research = tmp.path().join("research");
-    fs::create_dir_all(&research).expect("research tree is creatable");
+    fs::create_dir_all(&research)?;
     let index = format!(
         "<!-- kaya:begin generated:{MAP_KIND} -->\n\
          first map\n\
@@ -141,10 +148,11 @@ fn read_documents_refuses_duplicate_generated_blocks_in_one_file() {
          second map\n\
          <!-- kaya:end generated:{MAP_KIND} -->\n"
     );
-    fs::write(research.join("index.md"), index).expect("index is writable");
+    fs::write(research.join("index.md"), index)?;
 
-    let error =
-        read_documents(&research).expect_err("a repeated block in one file must be refused");
+    let Err(error) = read_documents(&research) else {
+        panic!("a repeated block in one file must be refused")
+    };
     assert_eq!(
         error.label, "kaya.publications.duplicate_block",
         "a repeated generated block is a labeled refusal: {}",
@@ -160,22 +168,24 @@ fn read_documents_refuses_duplicate_generated_blocks_in_one_file() {
         "the refusal names the repeated block: {}",
         error.message
     );
+    Ok(())
 }
 
 // 10. kaya.publications.io — malformed markup is refused with the file name
 #[test]
-fn read_documents_refuses_malformed_markup_naming_the_file() {
-    let tmp = TempDir::new().expect("temp dir");
+fn read_documents_refuses_malformed_markup_naming_the_file()
+-> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let research = tmp.path().join("research");
-    fs::create_dir_all(&research).expect("research tree is creatable");
+    fs::create_dir_all(&research)?;
     fs::write(
         research.join("index.md"),
         "<!-- kaya:begin generated:orientation.research-map -->\nbody without a closing marker\n",
-    )
-    .expect("index is writable");
+    )?;
 
-    let error =
-        read_documents(&research).expect_err("broken managed-block grammar must be refused");
+    let Err(error) = read_documents(&research) else {
+        panic!("broken managed-block grammar must be refused")
+    };
     assert_eq!(
         error.label, "kaya.publications.io",
         "a malformed compiled document is an IO refusal: {}",
@@ -186,21 +196,22 @@ fn read_documents_refuses_malformed_markup_naming_the_file() {
         "the refusal names the malformed file: {}",
         error.message
     );
+    Ok(())
 }
 
 // 11. kaya.publications.stub_free — an empty block is no backing document
 #[test]
-fn whitespace_only_block_is_treated_as_absent() {
-    let tmp = TempDir::new().expect("temp dir");
+fn whitespace_only_block_is_treated_as_absent() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let research = tmp.path().join("research");
-    fs::create_dir_all(&research).expect("research tree is creatable");
+    fs::create_dir_all(&research)?;
     let index = format!(
         "<!-- kaya:begin generated:{OVERVIEW_KIND} -->\n   \n\n\
          <!-- kaya:end generated:{OVERVIEW_KIND} -->\n"
     );
-    fs::write(research.join("index.md"), index).expect("index is writable");
+    fs::write(research.join("index.md"), index)?;
 
-    let docs = read_documents(&research).expect("the compiled documents are readable");
+    let docs = read_documents(&research)?;
     assert!(
         !docs.0.contains_key(OVERVIEW_KIND),
         "a whitespace-only generated block backs no document"
@@ -211,7 +222,7 @@ fn whitespace_only_block_is_treated_as_absent() {
         product("overview", &[OVERVIEW_KIND]),
         package("project-site", &["overview"]),
     ];
-    let built = build(&decls, &docs, &out).expect("the omission must build");
+    let built = build(&decls, &docs, &out)?;
     assert!(
         !out.join("overview.md").exists(),
         "an empty backing document produces no stub page"
@@ -224,23 +235,24 @@ fn whitespace_only_block_is_treated_as_absent() {
         "the empty-backing product is reported omitted: {:?}",
         built.omitted
     );
-    let package_page =
-        fs::read_to_string(out.join("project-site.md")).expect("the package page is written");
+    let package_page = fs::read_to_string(out.join("project-site.md"))?;
     assert!(
-        block_body(&package_page, "publication.package.project-site")
+        block_body(&package_page, "publication.package.project-site")?
             .contains("- overview — unavailable"),
         "the package names the omitted product unavailable: {package_page}"
     );
+    Ok(())
 }
 
 // 12. kaya.publications.format_attribution — build writes one managed block
 
 // 26. kaya.publications.io — the block name, not the file name, names the kind
 #[test]
-fn read_documents_reads_a_vocabulary_kind_from_a_non_canonical_file() {
-    let tmp = TempDir::new().expect("temp dir");
+fn read_documents_reads_a_vocabulary_kind_from_a_non_canonical_file()
+-> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let research = tmp.path().join("research");
-    fs::create_dir_all(&research).expect("research tree is creatable");
+    fs::create_dir_all(&research)?;
     // A reuse-handoff kind compiled into index.md — the file a reader keyed on
     // canonical per-kind paths would never consult.
     let index = format!(
@@ -252,9 +264,9 @@ fn read_documents_reads_a_vocabulary_kind_from_a_non_canonical_file() {
          outside the vocabulary, cites kaya/Document/ignored\n\
          <!-- kaya:end generated:reuse-handoff.other-block -->\n"
     );
-    fs::write(research.join("index.md"), index).expect("index is writable");
+    fs::write(research.join("index.md"), index)?;
 
-    let docs = read_documents(&research).expect("the compiled documents are readable");
+    let docs = read_documents(&research)?;
 
     assert_eq!(
         docs.0.len(),
@@ -292,7 +304,7 @@ fn read_documents_reads_a_vocabulary_kind_from_a_non_canonical_file() {
         product("reference", &[TECH_KIND]),
         package("project-site", &["reference"]),
     ];
-    let built = build(&decls, &docs, &out).expect("the non-canonical file backs its product");
+    let built = build(&decls, &docs, &out)?;
     assert!(
         built.pages.iter().any(|page| page.name == "reference"),
         "the reference product is emitted: {:?}",
@@ -303,11 +315,12 @@ fn read_documents_reads_a_vocabulary_kind_from_a_non_canonical_file() {
         "the technical-reference block leaves the product unomitted: {:?}",
         built.omitted
     );
-    let page = fs::read_to_string(out.join("reference.md")).expect("the reference page is written");
+    let page = fs::read_to_string(out.join("reference.md"))?;
     assert!(
         page.contains(TECH_BODY),
         "the page renders the compiled technical-reference body: {page}"
     );
+    Ok(())
 }
 
 // 12. kaya.publications.block_vocabulary — a publication page's managed block

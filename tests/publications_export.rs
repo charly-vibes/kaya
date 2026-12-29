@@ -86,49 +86,51 @@ fn remaining_declarations() -> Vec<Decl> {
 }
 
 /// Every regular file under `root`, keyed by its relative path.
-fn read_tree(root: &Path) -> BTreeMap<String, Vec<u8>> {
-    fn walk(root: &Path, dir: &Path, files: &mut BTreeMap<String, Vec<u8>>) {
-        let mut paths: Vec<_> = fs::read_dir(dir)
-            .expect("publication tree is readable")
-            .map(|entry| entry.expect("directory entry is readable").path())
-            .collect();
+fn read_tree(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, Box<dyn std::error::Error>> {
+    fn walk(
+        root: &Path,
+        dir: &Path,
+        files: &mut BTreeMap<String, Vec<u8>>,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut paths: Vec<_> = fs::read_dir(dir)?
+            .map(|entry| Ok(entry?.path()))
+            .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?;
         paths.sort();
         for path in paths {
             if path.is_dir() {
-                walk(root, &path, files);
+                walk(root, &path, files)?;
             } else {
-                let relative = path
-                    .strip_prefix(root)
-                    .expect("tree paths stay under the output root")
-                    .to_string_lossy()
-                    .into_owned();
-                files.insert(relative, fs::read(&path).expect("tree file is readable"));
+                let relative = path.strip_prefix(root)?.to_string_lossy().into_owned();
+                files.insert(relative, fs::read(&path)?);
             }
         }
+        Ok(())
     }
 
     let mut files = BTreeMap::new();
-    walk(root, root, &mut files);
-    files
+    walk(root, root, &mut files)?;
+    Ok(files)
 }
 
 /// The Markdown pages of a built tree, keyed by relative path.
-fn markdown(tree: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String, String> {
+fn markdown(
+    tree: &BTreeMap<String, Vec<u8>>,
+) -> Result<BTreeMap<String, String>, Box<dyn std::error::Error>> {
     tree.iter()
         .filter(|(path, _)| path.ends_with(".md"))
         .map(|(path, bytes)| {
-            (
+            Ok((
                 (*path).clone(),
-                String::from_utf8((*bytes).clone()).expect("generated pages are UTF-8"),
-            )
+                String::from_utf8((*bytes).clone())
+                    .map_err(|error| format!("generated pages are UTF-8: {error}"))?,
+            ))
         })
-        .collect()
+        .collect::<Result<BTreeMap<String, String>, Box<dyn std::error::Error>>>()
 }
 
 /// The body of the single generated block named `block` in `document`.
-fn block_body(document: &str, block: &str) -> String {
-    let mut bodies = scan(document)
-        .expect("a written page has a valid managed-block grammar")
+fn block_body(document: &str, block: &str) -> Result<String, Box<dyn std::error::Error>> {
+    let mut bodies = scan(document)?
         .into_iter()
         .filter_map(|entry| match entry.kind {
             BlockKind::Generated(name) if name == block => Some(entry.body),
@@ -141,7 +143,7 @@ fn block_body(document: &str, block: &str) -> String {
         bodies.next().is_none(),
         "the page carries exactly one {block} block: {document}"
     );
-    body
+    Ok(body)
 }
 
 /// The `### <kind>` sections of a rendered product block body, in page order.
@@ -175,7 +177,7 @@ fn body_node_ids(body: &str) -> Vec<String> {
 
 // 1. kaya.publications/Reader-question binding — the remaining three products
 #[test]
-fn remaining_products_emit_from_admission_rows() {
+fn remaining_products_emit_from_admission_rows() -> Result<(), Box<dyn std::error::Error>> {
     for (name, row) in REMAINING_PRODUCTS {
         assert_eq!(
             admission(name),
@@ -184,7 +186,7 @@ fn remaining_products_emit_from_admission_rows() {
         );
     }
 
-    let tmp = TempDir::new().expect("temp dir");
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
     let decls = remaining_declarations();
     let docs = documents(&DOCUMENTS);
@@ -263,8 +265,8 @@ fn remaining_products_emit_from_admission_rows() {
         ),
     ];
 
-    let tree = read_tree(&out);
-    let pages = markdown(&tree);
+    let tree = read_tree(&out)?;
+    let pages = markdown(&tree)?;
     for (name, block, content) in &expected {
         let path = format!("{name}.md");
         let page = pages
@@ -279,7 +281,7 @@ fn remaining_products_emit_from_admission_rows() {
             "the {name} page is exactly its managed block: {page}"
         );
         assert_eq!(
-            block_body(page, block).as_str(),
+            block_body(page, block)?.as_str(),
             content.as_str(),
             "the {name} block renders its admitted documents in declaration order: {page}"
         );
@@ -341,12 +343,13 @@ fn remaining_products_emit_from_admission_rows() {
         !partial_out.join("status-compatibility.md").exists(),
         "an omitted product is never stubbed into a page"
     );
+    Ok(())
 }
 
 // 2. kaya.publications/One source, many formats — format attribution
 #[test]
-fn format_attribution_matches_every_page_section() {
-    let tmp = TempDir::new().expect("temp dir");
+fn format_attribution_matches_every_page_section() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
     let decls = remaining_declarations();
     let docs = documents(&DOCUMENTS);
@@ -359,13 +362,10 @@ fn format_attribution_matches_every_page_section() {
         ),
     };
 
-    let export: Value = serde_json::from_str(
-        &fs::read_to_string(out.join("publication.json")).expect("the export is written"),
-    )
-    .expect("the export is JSON");
+    let export: Value = serde_json::from_str(&fs::read_to_string(out.join("publication.json"))?)?;
     let products = export["products"]
         .as_array()
-        .expect("the export lists products");
+        .ok_or("the export lists products")?;
 
     let emitted: Vec<&str> = built
         .pages
@@ -377,11 +377,11 @@ fn format_attribution_matches_every_page_section() {
         .iter()
         .filter(|product| product["emitted"] == json!(true))
         .map(|product| {
-            product["name"]
+            Ok(product["name"]
                 .as_str()
-                .expect("each exported product names itself")
+                .ok_or("each exported product names itself")?)
         })
-        .collect();
+        .collect::<Result<Vec<&str>, Box<dyn std::error::Error>>>()?;
     assert_eq!(
         exported, emitted,
         "the export names exactly the pages this one build emitted"
@@ -397,10 +397,10 @@ fn format_attribution_matches_every_page_section() {
     for product in products {
         let name = product["name"]
             .as_str()
-            .expect("each exported product names itself");
+            .unwrap_or_else(|| panic!("each exported product names itself"));
         let documents = product["documents"]
             .as_array()
-            .expect("each exported product lists its documents");
+            .unwrap_or_else(|| panic!("each exported product lists its documents"));
         if product["emitted"] == json!(false) {
             assert!(
                 documents.is_empty(),
@@ -416,15 +416,15 @@ fn format_attribution_matches_every_page_section() {
         for document in documents {
             let kind = document["kind"]
                 .as_str()
-                .expect("each exported document names its kind")
+                .unwrap_or_else(|| panic!("each exported document names its kind"))
                 .to_owned();
             let ids: Vec<String> = document["event_ids"]
                 .as_array()
-                .expect("each exported document lists its event ids")
+                .unwrap_or_else(|| panic!("each exported document lists its event ids"))
                 .iter()
                 .map(|id| {
                     id.as_str()
-                        .expect("every exported event id is a string")
+                        .unwrap_or_else(|| panic!("every exported event id is a string"))
                         .to_owned()
                 })
                 .collect();
@@ -456,15 +456,15 @@ fn format_attribution_matches_every_page_section() {
     // The same attribution parsed back out of the Markdown: each document is
     // rendered as a `### <kind>` section on exactly one page, and that
     // section's node ids are the ids its own product's export row carries.
-    let tree = read_tree(&out);
-    let pages = markdown(&tree);
+    let tree = read_tree(&out)?;
+    let pages = markdown(&tree)?;
     let mut rendered: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for name in &emitted {
         let page = pages
             .get(&format!("{name}.md"))
             .unwrap_or_else(|| panic!("the {name} page is written"));
         let block = format!("publication.product.{name}");
-        let sections = rendered_sections(&block_body(page, &block));
+        let sections = rendered_sections(&block_body(page, &block)?);
         let row = rows
             .get(*name)
             .unwrap_or_else(|| panic!("the export attributes a document to the {name} page"));
@@ -509,12 +509,13 @@ fn format_attribution_matches_every_page_section() {
         rendered, declared,
         "the pages and the export trace every document to the same event ids"
     );
+    Ok(())
 }
 
 // 3. kaya.publications/One source, many formats — deterministic rebuild
 #[test]
-fn repeat_publish_is_byte_identical() {
-    let tmp = TempDir::new().expect("temp dir");
+fn repeat_publish_is_byte_identical() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let decls = remaining_declarations();
     let docs = documents(&DOCUMENTS);
 
@@ -540,10 +541,10 @@ fn repeat_publish_is_byte_identical() {
         first.summary.unchanged
     );
 
-    let tree = read_tree(&out);
-    let export = fs::read(out.join("publication.json")).expect("the export is readable");
+    let tree = read_tree(&out)?;
+    let export = fs::read(out.join("publication.json"))?;
     assert_eq!(
-        markdown(&tree).len(),
+        markdown(&tree)?.len(),
         REMAINING_PRODUCTS.len(),
         "the tree holds one page per emitted product"
     );
@@ -569,12 +570,12 @@ fn repeat_publish_is_byte_identical() {
         second.summary.unchanged
     );
     assert_eq!(
-        read_tree(&out),
+        read_tree(&out)?,
         tree,
         "publishing twice leaves every page and the export byte-identical"
     );
     assert_eq!(
-        fs::read(out.join("publication.json")).expect("the export is readable"),
+        fs::read(out.join("publication.json"))?,
         export,
         "publishing twice leaves the export byte-identical"
     );
@@ -590,8 +591,9 @@ fn repeat_publish_is_byte_identical() {
         ),
     }
     assert_eq!(
-        read_tree(&fresh),
+        read_tree(&fresh)?,
         tree,
         "two publishes from unchanged inputs produce identical pages and export"
     );
+    Ok(())
 }

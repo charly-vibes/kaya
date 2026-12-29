@@ -28,7 +28,10 @@ const LEDGER: &str = ".kaya/ledger.jsonl";
 const HIGH_ENTROPY_RUN: &str = "Qx7Yw2Vt9Us4Rp3Nm6Kj1Hf8Dd5Gg0Zz3Bb4CcAa";
 
 fn run(dir: &TempDir, args: &[&str]) -> std::process::Output {
-    kaya(dir).args(args).output().expect("kaya runs")
+    kaya(dir)
+        .args(args)
+        .output()
+        .unwrap_or_else(|error| panic!("kaya runs: {error}"))
 }
 
 /// Run a capture subcommand expecting success and the capture envelope kind.
@@ -57,11 +60,11 @@ fn assert_success(output: &std::process::Output) -> Value {
     );
     let envelope = parse_envelope(output);
     assert_eq!(envelope["ok"], json!(true));
+    let object = envelope
+        .as_object()
+        .unwrap_or_else(|| panic!("envelope is a JSON object"));
     assert!(
-        !envelope
-            .as_object()
-            .expect("envelope is a JSON object")
-            .contains_key("error"),
+        !object.contains_key("error"),
         "success envelopes omit the error field"
     );
     envelope
@@ -88,13 +91,16 @@ fn init(dir: &TempDir) {
 
 fn write_ledger(dir: &TempDir, lines: &[String]) {
     let path = dir.path().join(LEDGER);
-    fs::create_dir_all(path.parent().expect("ledger dir")).unwrap();
-    fs::write(&path, lines.concat()).unwrap();
+    let parent = path
+        .parent()
+        .unwrap_or_else(|| panic!("ledger dir missing"));
+    fs::create_dir_all(parent).unwrap_or_else(|error| panic!("create ledger dir: {error}"));
+    fs::write(&path, lines.concat()).unwrap_or_else(|error| panic!("write ledger: {error}"));
 }
 
 fn ledger_lines(dir: &TempDir) -> Vec<String> {
     fs::read_to_string(dir.path().join(LEDGER))
-        .expect("ledger is readable")
+        .unwrap_or_else(|error| panic!("ledger is readable: {error}"))
         .lines()
         .map(str::to_owned)
         .collect()
@@ -102,18 +108,20 @@ fn ledger_lines(dir: &TempDir) -> Vec<String> {
 
 /// The whole ledger file, for secret-absence sweeps.
 fn ledger_text(dir: &TempDir) -> String {
-    fs::read_to_string(dir.path().join(LEDGER)).expect("ledger is readable")
+    fs::read_to_string(dir.path().join(LEDGER))
+        .unwrap_or_else(|error| panic!("ledger is readable: {error}"))
 }
 
 fn stored_event(dir: &TempDir, index: usize) -> Value {
     let lines = ledger_lines(dir);
-    serde_json::from_str(&lines[index]).expect("stored ledger line parses")
+    serde_json::from_str(&lines[index])
+        .unwrap_or_else(|error| panic!("stored ledger line parses: {error}"))
 }
 
 fn event_line(event: &Value) -> String {
     format!(
         "{}\n",
-        serde_json::to_string(event).expect("event serializes")
+        serde_json::to_string(event).unwrap_or_else(|error| panic!("event serializes: {error}"))
     )
 }
 
@@ -176,7 +184,8 @@ fn assert_first_capture_shape(
 
     let lines = ledger_lines(dir);
     assert_eq!(lines.len(), 1, "one capture appends exactly one line");
-    let event: Value = serde_json::from_str(&lines[0]).expect("stored ledger line parses");
+    let event: Value = serde_json::from_str(&lines[0])
+        .unwrap_or_else(|error| panic!("stored ledger line parses: {error}"));
 
     let entity = entity_type_for(subcommand);
     let subject_id = format!("kaya/{entity}/{key}");
@@ -191,7 +200,9 @@ fn assert_first_capture_shape(
         json!({ "type": entity, "id": subject_id }),
         "the subject id is `<project>/<TYPE>/<key>`"
     );
-    let data = event["data"].as_object().expect("data is an object");
+    let data = event["data"]
+        .as_object()
+        .unwrap_or_else(|| panic!("data is an object"));
     assert_eq!(
         data.len(),
         2,
@@ -213,7 +224,11 @@ fn assert_first_capture_shape(
         json!({ "type": actor_type, "name": actor }),
         "the actor is carried on the stored event"
     );
-    assert_rfc3339_utc_seconds(event["timestamp"].as_str().expect("timestamp"));
+    assert_rfc3339_utc_seconds(
+        event["timestamp"]
+            .as_str()
+            .unwrap_or_else(|| panic!("timestamp missing")),
+    );
     envelope
 }
 
@@ -221,150 +236,151 @@ fn assert_first_capture_shape(
 fn effective_data(dir: &TempDir, subject_id: &str) -> Value {
     let events: Vec<_> = ledger_lines(dir)
         .iter()
-        .map(|line| parse_line(line).expect("stored ledger line parses"))
+        .map(|line| {
+            parse_line(line).unwrap_or_else(|error| panic!("stored ledger line parses: {error}"))
+        })
         .collect();
     resolve_effective(&events)
         .into_iter()
         .find(|event| event.subject.id == subject_id)
-        .expect("an effective event for the subject id")
+        .unwrap_or_else(|| panic!("no effective event for {subject_id}"))
         .data
 }
 
 #[test]
-fn note_appends_an_observation_event() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    assert_first_capture_shape(
-        &dir,
-        "note",
-        "buffers drain on shutdown",
-        "drain-behaviour",
-        "sasha",
-        "human",
-    );
-    assert_eq!(
-        stored_event(&dir, 0)["subject"]["type"],
-        json!("Observation"),
-        "note captures an Observation subject"
-    );
-}
-
-#[test]
-fn question_appends_a_question_event() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    assert_first_capture_shape(
-        &dir,
-        "question",
-        "does the tail repair preserve digests?",
-        "tail-repair",
-        "sasha",
-        "human",
-    );
-    assert_eq!(
-        stored_event(&dir, 0)["subject"]["type"],
-        json!("Question"),
-        "question captures a Question subject"
-    );
-}
-
-#[test]
-fn decision_appends_a_decision_event() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    assert_first_capture_shape(
-        &dir,
-        "decision",
-        "keep JSONL, no database",
-        "storage",
-        "charly",
-        "human",
-    );
-    assert_eq!(
-        stored_event(&dir, 0)["subject"]["type"],
-        json!("Decision"),
-        "decision captures a Decision subject"
-    );
-}
-
-#[test]
-fn finding_appends_a_finding_event() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    assert_first_capture_shape(
-        &dir,
-        "finding",
-        "recovery appends, never truncates complete lines",
-        "recovery-appends",
-        "charly",
-        "human",
-    );
-    assert_eq!(
-        stored_event(&dir, 0)["subject"]["type"],
-        json!("Finding"),
-        "finding captures a Finding subject"
-    );
-}
-
-#[test]
-fn capture_subject_id_is_namespace_qualified() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    let envelope = capture(
-        &dir,
-        &[
+fn each_capture_subcommand_appends_one_entity_event() -> Result<(), Box<dyn std::error::Error>> {
+    let cases = [
+        (
             "note",
             "buffers drain on shutdown",
-            "--actor",
-            "sasha",
-            "--key",
             "drain-behaviour",
-            "--project",
-            "kaya",
-        ],
-    );
-    assert_eq!(envelope["data"]["outcome"], json!("appended"));
-    let event = stored_event(&dir, 0);
-    assert_eq!(
-        event["subject"],
-        json!({ "type": "Observation", "id": "kaya/Observation/drain-behaviour" }),
-        "the subject id is the namespace-qualified node id"
-    );
-}
-
-#[test]
-fn capture_project_namespaces_the_subject_id() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    capture(
-        &dir,
-        &[
+            "sasha",
+            "Observation",
+        ),
+        (
+            "question",
+            "does the tail repair preserve digests?",
+            "tail-repair",
+            "sasha",
+            "Question",
+        ),
+        (
             "decision",
             "keep JSONL, no database",
-            "--actor",
-            "charly",
-            "--key",
             "storage",
-            "--project",
-            "research",
-        ],
-    );
-    let event = stored_event(&dir, 0);
-    assert_eq!(
-        event["subject"]["id"],
-        json!("research/Decision/storage"),
-        "the --project name namespaces the subject id"
-    );
-    assert_eq!(
-        event["provenance"]["reference"],
-        json!("decision/storage"),
-        "the provenance reference stays ledger-internal"
-    );
+            "charly",
+            "Decision",
+        ),
+        (
+            "finding",
+            "recovery appends, never truncates complete lines",
+            "recovery-appends",
+            "charly",
+            "Finding",
+        ),
+    ];
+
+    for (subcommand, text, key, actor, entity) in cases {
+        let dir = tempfile::tempdir()?;
+        init(&dir);
+        assert_first_capture_shape(&dir, subcommand, text, key, actor, "human");
+        assert_eq!(
+            stored_event(&dir, 0)["subject"]["type"],
+            json!(entity),
+            "{subcommand} captures a {entity} subject"
+        );
+    }
+    Ok(())
 }
 
 #[test]
-fn capture_data_carries_exactly_text_and_key() {
-    let dir = tempfile::tempdir().unwrap();
+fn capture_namespaces_the_subject_id_and_records_the_actor()
+-> Result<(), Box<dyn std::error::Error>> {
+    type Check = Box<dyn Fn(&Value)>;
+    let cases: [(&str, Vec<&str>, Check); 3] = [
+        (
+            "namespace-qualified subject id",
+            vec![
+                "note",
+                "buffers drain on shutdown",
+                "--actor",
+                "sasha",
+                "--key",
+                "drain-behaviour",
+                "--project",
+                "kaya",
+            ],
+            Box::new(|event: &Value| {
+                assert_eq!(
+                    event["subject"],
+                    json!({ "type": "Observation", "id": "kaya/Observation/drain-behaviour" }),
+                    "the subject id is the namespace-qualified node id"
+                );
+            }),
+        ),
+        (
+            "project-namespaced subject id",
+            vec![
+                "decision",
+                "keep JSONL, no database",
+                "--actor",
+                "charly",
+                "--key",
+                "storage",
+                "--project",
+                "research",
+            ],
+            Box::new(|event: &Value| {
+                assert_eq!(
+                    event["subject"]["id"],
+                    json!("research/Decision/storage"),
+                    "the --project name namespaces the subject id"
+                );
+                assert_eq!(
+                    event["provenance"]["reference"],
+                    json!("decision/storage"),
+                    "the provenance reference stays ledger-internal"
+                );
+            }),
+        ),
+        (
+            "agent actor recorded",
+            vec![
+                "note",
+                "agent-authored observation",
+                "--actor",
+                "atlas",
+                "--actor-type",
+                "agent",
+                "--key",
+                "agent-note",
+            ],
+            Box::new(|event: &Value| {
+                assert_eq!(
+                    event["actor"],
+                    json!({ "type": "agent", "name": "atlas" }),
+                    "agent authorship is carried on the stored event"
+                );
+            }),
+        ),
+    ];
+    for (name, args, check) in cases {
+        let dir = tempfile::tempdir()?;
+        init(&dir);
+        let envelope = capture(&dir, &args);
+        assert_eq!(
+            envelope["data"]["outcome"],
+            json!("appended"),
+            "{name} appends"
+        );
+        check(&stored_event(&dir, 0));
+    }
+    Ok(())
+}
+
+#[test]
+fn capture_data_carries_exactly_text_and_key() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     capture(
         &dir,
@@ -380,7 +396,7 @@ fn capture_data_carries_exactly_text_and_key() {
     let event = stored_event(&dir, 0);
     let keys: Vec<&String> = event["data"]
         .as_object()
-        .expect("data is an object")
+        .ok_or("data is not an object")?
         .keys()
         .collect();
     assert!(
@@ -389,11 +405,12 @@ fn capture_data_carries_exactly_text_and_key() {
             && keys.iter().any(|key| key.as_str() == "key"),
         "data carries exactly text and key, found {keys:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn capture_provenance_names_kaya_and_the_subcommand() {
-    let dir = tempfile::tempdir().unwrap();
+fn capture_provenance_names_kaya_and_the_subcommand() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     capture(
         &dir,
@@ -416,24 +433,25 @@ fn capture_provenance_names_kaya_and_the_subcommand() {
         }),
         "provenance names the tool, the CLI version, and <subcommand>/<key>"
     );
+    Ok(())
 }
 
 #[test]
-fn default_key_is_date_with_content_digest() {
-    let dir = tempfile::tempdir().unwrap();
+fn default_key_is_date_with_content_digest() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     let text = "buffers drain on shutdown";
     let envelope = capture(&dir, &["note", text, "--actor", "sasha"]);
     assert_eq!(envelope["data"]["outcome"], json!("appended"));
 
     let event = stored_event(&dir, 0);
-    let stored_key = event["data"]["key"].as_str().expect("data.key");
+    let stored_key = event["data"]["key"].as_str().ok_or("data.key missing")?;
     let digest = Sha256::digest(text.as_bytes());
     let hex = digest
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect::<String>();
-    let date = &event["timestamp"].as_str().expect("timestamp")[..10];
+    let date = &event["timestamp"].as_str().ok_or("timestamp missing")?[..10];
     assert_eq!(
         stored_key,
         format!("{date}-{}", &hex[..8]),
@@ -456,12 +474,13 @@ fn default_key_is_date_with_content_digest() {
         json!(format!("note/{stored_key}")),
         "the derived key names the provenance reference"
     );
+    Ok(())
 }
 
 #[test]
-fn capture_against_a_missing_ledger_refused() {
+fn capture_against_a_missing_ledger_refused() -> Result<(), Box<dyn std::error::Error>> {
     for subcommand in ["note", "question", "decision", "finding"] {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir()?;
         let envelope = refusal(&dir, &[subcommand, "text", "--actor", "sasha"]);
         assert_eq!(
             envelope["error"]["label"],
@@ -471,7 +490,7 @@ fn capture_against_a_missing_ledger_refused() {
         assert!(
             envelope["error"]["message"]
                 .as_str()
-                .expect("error message")
+                .ok_or("error message missing")?
                 .contains("kaya init"),
             "the refusal points at `kaya init`"
         );
@@ -480,11 +499,13 @@ fn capture_against_a_missing_ledger_refused() {
             "{subcommand} never auto-creates the ledger"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn unchanged_recapture_reports_duplicate_and_appends_nothing() {
-    let dir = tempfile::tempdir().unwrap();
+fn unchanged_recapture_reports_duplicate_and_appends_nothing()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     let first = capture(
         &dir,
@@ -498,7 +519,7 @@ fn unchanged_recapture_reports_duplicate_and_appends_nothing() {
         ],
     );
     assert_eq!(first["data"]["outcome"], json!("appended"));
-    let first_id = first["data"]["event"].as_str().expect("event id");
+    let first_id = first["data"]["event"].as_str().ok_or("event id missing")?;
 
     let replay = capture(
         &dir,
@@ -526,11 +547,12 @@ fn unchanged_recapture_reports_duplicate_and_appends_nothing() {
         1,
         "an unchanged recapture appends nothing"
     );
+    Ok(())
 }
 
 #[test]
-fn redacted_text_hashes_deterministically() {
-    let dir = tempfile::tempdir().unwrap();
+fn redacted_text_hashes_deterministically() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     let text = "rotate the sk-proj-abc123def456ghijkl key tomorrow";
     let args = ["note", text, "--actor", "sasha", "--key", "rotate-key"];
@@ -539,7 +561,7 @@ fn redacted_text_hashes_deterministically() {
     assert_eq!(first["data"]["outcome"], json!("appended"));
     let first_id = first["data"]["event"]
         .as_str()
-        .expect("event id")
+        .ok_or("event id missing")?
         .to_owned();
     let stored = stored_event(&dir, 0);
     assert_eq!(
@@ -564,11 +586,12 @@ fn redacted_text_hashes_deterministically() {
         !ledger_text(&dir).contains("sk-proj-abc123def456ghijkl"),
         "the pasted secret appears nowhere in the ledger"
     );
+    Ok(())
 }
 
 #[test]
-fn distinct_captures_never_share_an_id() {
-    let dir = tempfile::tempdir().unwrap();
+fn distinct_captures_never_share_an_id() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     let first = capture(
         &dir,
@@ -599,11 +622,12 @@ fn distinct_captures_never_share_an_id() {
         "two different captures never share an id"
     );
     assert_eq!(ledger_lines(&dir).len(), 2);
+    Ok(())
 }
 
 #[test]
-fn edited_capture_emits_a_superseding_correction() {
-    let dir = tempfile::tempdir().unwrap();
+fn edited_capture_emits_a_superseding_correction() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     let first = capture(
         &dir,
@@ -619,7 +643,7 @@ fn edited_capture_emits_a_superseding_correction() {
     assert_eq!(first["data"]["outcome"], json!("appended"));
     let first_id = first["data"]["event"]
         .as_str()
-        .expect("event id")
+        .ok_or("event id missing")?
         .to_owned();
     let before = ledger_lines(&dir);
     assert_eq!(before.len(), 1);
@@ -647,8 +671,8 @@ fn edited_capture_emits_a_superseding_correction() {
         after[0], before[0],
         "the ledger is append-only: the original line is untouched"
     );
-    let correction_event: Value = serde_json::from_str(&after[1]).expect("correction line parses");
-    let correction_id = correction_event["id"].as_str().expect("event id");
+    let correction_event: Value = serde_json::from_str(&after[1])?;
+    let correction_id = correction_event["id"].as_str().ok_or("event id missing")?;
     assert_ne!(
         correction_id, first_id,
         "a correction mints a fresh id, never reuses the original"
@@ -675,7 +699,7 @@ fn edited_capture_emits_a_superseding_correction() {
     );
     let data = correction_event["data"]
         .as_object()
-        .expect("data is an object");
+        .ok_or("data is not an object")?;
     assert!(
         data.len() == 3
             && data.contains_key("text")
@@ -704,11 +728,12 @@ fn edited_capture_emits_a_superseding_correction() {
         effective.get("supersedes").is_none(),
         "the resolved effective data drops the supersedes instruction"
     );
+    Ok(())
 }
 
 #[test]
-fn correction_replay_appends_nothing() {
-    let dir = tempfile::tempdir().unwrap();
+fn correction_replay_appends_nothing() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     capture(
         &dir,
@@ -735,7 +760,7 @@ fn correction_replay_appends_nothing() {
     assert_eq!(correction["data"]["outcome"], json!("corrected"));
     let correction_id = correction["data"]["event"]
         .as_str()
-        .expect("event id")
+        .ok_or("event id missing")?
         .to_owned();
 
     let replay = capture(
@@ -764,11 +789,12 @@ fn correction_replay_appends_nothing() {
         2,
         "the correction replay appends nothing"
     );
+    Ok(())
 }
 
 #[test]
-fn key_without_stored_text_treated_as_absent() {
-    let dir = tempfile::tempdir().unwrap();
+fn key_without_stored_text_treated_as_absent() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     // Seed-imported attributes carry `data.attributes`, never `data.text`.
     let seed = json!({
@@ -802,47 +828,19 @@ fn key_without_stored_text_treated_as_absent() {
     );
     let lines = ledger_lines(&dir);
     assert_eq!(lines.len(), 2, "the first capture appends its own event");
-    let event: Value = serde_json::from_str(&lines[1]).expect("capture line parses");
+    let event: Value = serde_json::from_str(&lines[1])?;
     assert!(
         event["data"].get("supersedes").is_none(),
         "a first capture never carries supersedes"
     );
     assert_eq!(event["data"]["text"], json!("fresh capture text"));
+    Ok(())
 }
 
 #[test]
-fn pasted_api_key_replaced_in_place_with_marker() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    let token = "sk-proj-abc123def456ghijkl";
-    let text = format!("buffers drain on shutdown {token} then recovery");
-    let envelope = capture(
-        &dir,
-        &[
-            "note",
-            &text,
-            "--actor",
-            "sasha",
-            "--key",
-            "drain-behaviour",
-        ],
-    );
-    assert_eq!(envelope["data"]["outcome"], json!("appended"));
-    assert_eq!(
-        stored_event(&dir, 0)["data"]["text"],
-        json!("buffers drain on shutdown [redacted] then recovery"),
-        "the marker replaces the token in place, preserving the surrounding words"
-    );
-    assert!(
-        !ledger_text(&dir).contains(token),
-        "the token appears nowhere in the ledger"
-    );
-}
-
-#[test]
-fn high_entropy_run_treated_as_secret() {
+fn high_entropy_run_treated_as_secret() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(HIGH_ENTROPY_RUN.len(), 40);
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir()?;
     init(&dir);
     let text = format!("the digest blob {HIGH_ENTROPY_RUN} looked machine-made");
     capture(
@@ -858,11 +856,12 @@ fn high_entropy_run_treated_as_secret() {
         !ledger_text(&dir).contains(HIGH_ENTROPY_RUN),
         "the high-entropy run appears nowhere in the ledger"
     );
+    Ok(())
 }
 
 #[test]
-fn benign_text_survives_redaction_unchanged() {
-    let dir = tempfile::tempdir().unwrap();
+fn benign_text_survives_redaction_unchanged() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     let text = "kaya.ledger.id_reuse stays unreachable; the password policy has \
                 no default; short digest Zz9Yy8Xx7 is not a secret";
@@ -877,44 +876,113 @@ fn benign_text_survives_redaction_unchanged() {
         "benign text — a refused-label name, a valueless password word, a short \
          digest — is stored byte-identically"
     );
+    Ok(())
 }
 
 #[test]
-fn redaction_filter_covers_the_inherited_pattern_list() {
-    // One representative per inherited family, each exactly the string the
-    // family's pattern matches: replaced in place, surroundings untouched.
-    let families: &[(&str, &str)] = &[
-        ("sk- token", "sk-proj-Zyxwvutsrqponmlkji"),
-        ("ghp_ token", "ghp_A1bC2dE3fG4hI5jK6lL7mN8oP9qR0sT1uV2w"),
-        ("github_pat_ token", "github_pat_ABCDEFGHIJKLMNOPQRSTUVWX"),
-        ("AWS AKIA id", "AKIAIOSFODNN7EXAMPLE"),
-        ("AWS ASIA id", "ASIAIOSFODNN7EXAMPLE"),
+fn every_secret_family_is_redacted_in_place_and_absent_from_the_ledger()
+-> Result<(), Box<dyn std::error::Error>> {
+    // One representative per redaction family as (name, prefix words, secret,
+    // suffix words); the marker replaces the secret in place.
+    let families: &[(&str, &str, &str, &str)] = &[
+        (
+            "sk- token",
+            "prefix words for ",
+            "sk-proj-Zyxwvutsrqponmlkji",
+            " stay visible",
+        ),
+        (
+            "pasted sk- key",
+            "buffers drain on shutdown ",
+            "sk-proj-abc123def456ghijkl",
+            " then recovery",
+        ),
+        (
+            "ghp_ token",
+            "prefix words for ",
+            "ghp_A1bC2dE3fG4hI5jK6lL7mN8oP9qR0sT1uV2w",
+            " stay visible",
+        ),
+        (
+            "github_pat_ token",
+            "prefix words for ",
+            "github_pat_ABCDEFGHIJKLMNOPQRSTUVWX",
+            " stay visible",
+        ),
+        (
+            "AWS AKIA id",
+            "prefix words for ",
+            "AKIAIOSFODNN7EXAMPLE",
+            " stay visible",
+        ),
+        (
+            "AWS ASIA id",
+            "prefix words for ",
+            "ASIAIOSFODNN7EXAMPLE",
+            " stay visible",
+        ),
         // Assembled via concat!: no single source literal matches the Slack
         // token shape (GitHub push protection), while the runtime value is
         // still exactly the string the family's pattern matches.
         (
             "Slack token",
+            "prefix words for ",
             concat!("xoxb-", "123456789012-abcdefghijklmnop"),
+            " stay visible",
         ),
         (
             "JWT",
+            "prefix words for ",
             "eyJhbGciOiJIUzI1NiJ9.payloadpart123456.signaturepart654321",
+            " stay visible",
         ),
         (
             "generic private-key armour",
+            "prefix words for ",
             "-----BEGIN RSA PRIVATE KEY-----",
+            " stay visible",
         ),
         (
             "PGP private-key armour",
+            "prefix words for ",
             "-----BEGIN PGP PRIVATE KEY BLOCK-----",
+            " stay visible",
         ),
-        ("PuTTY key header", "PuTTY-User-Key-File"),
-        ("token assignment", "token: 9f8e7d6c5b4a321f"),
+        (
+            "PuTTY key header",
+            "prefix words for ",
+            "PuTTY-User-Key-File",
+            " stay visible",
+        ),
+        (
+            "token assignment",
+            "prefix words for ",
+            "token: 9f8e7d6c5b4a321f",
+            " stay visible",
+        ),
+        (
+            "high-entropy run",
+            "the digest blob ",
+            HIGH_ENTROPY_RUN,
+            " looked machine-made",
+        ),
+        (
+            "hex digest run",
+            "webhook signed with ",
+            "a3f8c92be1d74056ab09fc83e7d21b64c5a09f38d1e64b7c9a03fd28e51b6470",
+            " per docs",
+        ),
+        (
+            "DSA private-key armour",
+            "pasted ",
+            "-----BEGIN DSA PRIVATE KEY-----",
+            " MIIBSwIBAAKBgQ",
+        ),
     ];
-    for (family, secret) in families {
-        let dir = tempfile::tempdir().unwrap();
+    for (family, prefix, secret, suffix) in families {
+        let dir = tempfile::tempdir()?;
         init(&dir);
-        let text = format!("prefix words for {secret} stay visible");
+        let text = format!("{prefix}{secret}{suffix}");
         let envelope = capture(
             &dir,
             &["note", &text, "--actor", "sasha", "--key", "family-probe"],
@@ -926,19 +994,20 @@ fn redaction_filter_covers_the_inherited_pattern_list() {
         );
         assert_eq!(
             stored_event(&dir, 0)["data"]["text"],
-            json!("prefix words for [redacted] stay visible"),
+            json!(format!("{prefix}[redacted]{suffix}")),
             "{family} is replaced with the marker in place"
         );
         assert!(
-            !ledger_text(&dir).contains(secret),
+            !ledger_text(&dir).contains(*secret),
             "{family} appears nowhere in the ledger"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn redaction_runs_before_the_bound_check() {
-    let dir = tempfile::tempdir().unwrap();
+fn redaction_runs_before_the_bound_check() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     // 1980 filler chars + 1 space + the 40-char secret: 2021 raw characters,
     // but 1991 characters once redacted — under the bound and admitted.
@@ -956,7 +1025,7 @@ fn redaction_runs_before_the_bound_check() {
     );
     let stored = stored_event(&dir, 0)["data"]["text"]
         .as_str()
-        .expect("data.text")
+        .ok_or("data.text missing")?
         .to_owned();
     assert_eq!(
         stored,
@@ -965,65 +1034,125 @@ fn redaction_runs_before_the_bound_check() {
     );
     assert_eq!(stored.chars().count(), 1991);
     assert!(!ledger_text(&dir).contains(HIGH_ENTROPY_RUN));
+    Ok(())
 }
 
 #[test]
-fn capture_text_over_bound_refused_without_truncation() {
-    let dir = tempfile::tempdir().unwrap();
+fn capture_over_bound_and_off_alphabet_refusals_name_the_field()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
-    let text = "a".repeat(2001);
-    let envelope = refusal(
-        &dir,
-        &["note", &text, "--actor", "sasha", "--key", "too-long-text"],
-    );
-    assert_eq!(
-        envelope["error"]["label"],
-        json!("kaya.capture.bound_exceeded"),
-        "an over-bound payload is refused, never truncated"
-    );
-    let message = envelope["error"]["message"].as_str().expect("message");
-    assert!(
-        message.contains("text") && message.contains("2000"),
-        "the refusal names the field and its limit: {message}"
-    );
-    assert_eq!(
-        ledger_lines(&dir).len(),
-        0,
-        "the ledger gains no event for a refused payload"
-    );
-}
 
-#[test]
-fn capture_key_over_bound_or_off_alphabet_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    let oversized = "a".repeat(65);
-    for bad_key in [oversized.as_str(), "Drain-Behaviour", "drain_behaviour"] {
-        let envelope = refusal(
-            &dir,
-            &["note", "text", "--actor", "sasha", "--key", bad_key],
-        );
+    let over_text = "a".repeat(2001);
+    let oversized_key = "a".repeat(65);
+    let cases: [(&str, Vec<&str>, &str, &[&str]); 7] = [
+        (
+            "over-bound text",
+            vec![
+                "note",
+                over_text.as_str(),
+                "--actor",
+                "sasha",
+                "--key",
+                "too-long-text",
+            ],
+            "kaya.capture.bound_exceeded",
+            &["text", "2000"],
+        ),
+        (
+            "oversized key",
+            vec![
+                "note",
+                "text",
+                "--actor",
+                "sasha",
+                "--key",
+                oversized_key.as_str(),
+            ],
+            "kaya.capture.invalid_key",
+            &["key"],
+        ),
+        (
+            "mixed-case key",
+            vec![
+                "note",
+                "text",
+                "--actor",
+                "sasha",
+                "--key",
+                "Drain-Behaviour",
+            ],
+            "kaya.capture.invalid_key",
+            &["key"],
+        ),
+        (
+            "underscored key",
+            vec![
+                "note",
+                "text",
+                "--actor",
+                "sasha",
+                "--key",
+                "drain_behaviour",
+            ],
+            "kaya.capture.invalid_key",
+            &["key"],
+        ),
+        (
+            "spaced project",
+            vec![
+                "note",
+                "text",
+                "--actor",
+                "sasha",
+                "--project",
+                "Bad Project",
+            ],
+            "kaya.capture.invalid_project",
+            &["project"],
+        ),
+        (
+            "underscored project",
+            vec!["note", "text", "--actor", "sasha", "--project", "proj_1"],
+            "kaya.capture.invalid_project",
+            &["project"],
+        ),
+        (
+            "empty project",
+            vec!["note", "text", "--actor", "sasha", "--project", ""],
+            "kaya.capture.invalid_project",
+            &["project"],
+        ),
+    ];
+
+    for (name, args, label, needles) in cases {
+        let envelope = refusal(&dir, &args);
         assert_eq!(
             envelope["error"]["label"],
-            json!("kaya.capture.invalid_key"),
-            "key {bad_key:?} is refused"
+            json!(label),
+            "{name} is refused with its own label"
         );
-        let message = envelope["error"]["message"].as_str().expect("message");
-        assert!(
-            message.contains("key"),
-            "the refusal names the key field: {message}"
-        );
+        let message = envelope["error"]["message"]
+            .as_str()
+            .ok_or("error message missing")?;
+        for needle in needles {
+            assert!(
+                message.contains(needle),
+                "{name} names the {needle} field and its limit: {message}"
+            );
+        }
     }
     assert_eq!(
         ledger_lines(&dir).len(),
         0,
         "no refused capture appends an event"
     );
+    Ok(())
 }
 
 #[test]
-fn capture_empty_key_or_empty_text_refused() {
-    let dir = tempfile::tempdir().unwrap();
+fn capture_empty_key_or_empty_text_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
 
     let envelope = refusal(
@@ -1042,7 +1171,9 @@ fn capture_empty_key_or_empty_text_refused() {
         json!("kaya.capture.invalid_key"),
         "an empty key is refused as an invalid key"
     );
-    let message = envelope["error"]["message"].as_str().expect("message");
+    let message = envelope["error"]["message"]
+        .as_str()
+        .ok_or("error message missing")?;
     assert!(message.contains("key"), "the refusal names the key field");
 
     assert_eq!(
@@ -1050,38 +1181,12 @@ fn capture_empty_key_or_empty_text_refused() {
         0,
         "no refused capture appends an event"
     );
+    Ok(())
 }
 
 #[test]
-fn capture_project_off_alphabet_refused() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    for bad_project in ["Bad Project", "proj_1", ""] {
-        let envelope = refusal(
-            &dir,
-            &["note", "text", "--actor", "sasha", "--project", bad_project],
-        );
-        assert_eq!(
-            envelope["error"]["label"],
-            json!("kaya.capture.invalid_project"),
-            "project {bad_project:?} is refused"
-        );
-        let message = envelope["error"]["message"].as_str().expect("message");
-        assert!(
-            message.contains("project"),
-            "the refusal names the project field: {message}"
-        );
-    }
-    assert_eq!(
-        ledger_lines(&dir).len(),
-        0,
-        "no refused capture appends an event"
-    );
-}
-
-#[test]
-fn tool_actor_refused() {
-    let dir = tempfile::tempdir().unwrap();
+fn tool_actor_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     let envelope = refusal(
         &dir,
@@ -1106,37 +1211,12 @@ fn tool_actor_refused() {
         0,
         "the refused capture appends nothing"
     );
+    Ok(())
 }
 
 #[test]
-fn agent_actor_recorded() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    let envelope = capture(
-        &dir,
-        &[
-            "note",
-            "agent-authored observation",
-            "--actor",
-            "atlas",
-            "--actor-type",
-            "agent",
-            "--key",
-            "agent-note",
-        ],
-    );
-    assert_eq!(envelope["data"]["outcome"], json!("appended"));
-    let event = stored_event(&dir, 0);
-    assert_eq!(
-        event["actor"],
-        json!({ "type": "agent", "name": "atlas" }),
-        "agent authorship is carried on the stored event"
-    );
-}
-
-#[test]
-fn missing_actor_refused_appends_nothing() {
-    let dir = tempfile::tempdir().unwrap();
+fn missing_actor_refused_appends_nothing() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     let output = run(&dir, &["note", "orphan text"]);
     assert!(
@@ -1148,60 +1228,21 @@ fn missing_actor_refused_appends_nothing() {
         0,
         "the refused capture appends nothing"
     );
+    Ok(())
 }
 
 #[test]
-fn hex_digest_run_redacted() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    let digest = "a3f8c92be1d74056ab09fc83e7d21b64c5a09f38d1e64b7c9a03fd28e51b6470";
-    let text = format!("webhook signed with {digest} per docs");
-    let envelope = capture(
-        &dir,
-        &[
-            "note",
-            &text,
-            "--actor",
-            "sasha",
-            "--key",
-            "webhook-signing",
-        ],
-    );
-    assert_eq!(envelope["data"]["outcome"], json!("appended"));
-    assert_eq!(
-        stored_event(&dir, 0)["data"]["text"],
-        json!("webhook signed with [redacted] per docs"),
-        "an unlabeled hex run of 32+ characters with a hex letter is secret by default"
-    );
-    assert!(!ledger_text(&dir).contains(digest));
-}
-
-#[test]
-fn dsa_private_key_armour_redacted() {
-    let dir = tempfile::tempdir().unwrap();
-    init(&dir);
-    let header = "-----BEGIN DSA PRIVATE KEY-----";
-    let text = format!("pasted {header} MIIBSwIBAAKBgQ");
-    let envelope = capture(&dir, &["note", &text, "--actor", "sasha"]);
-    assert_eq!(envelope["data"]["outcome"], json!("appended"));
-    assert_eq!(
-        stored_event(&dir, 0)["data"]["text"],
-        json!("pasted [redacted] MIIBSwIBAAKBgQ"),
-        "any -----BEGIN [A-Z ]*PRIVATE KEY----- armour is redacted, DSA included"
-    );
-    assert!(!ledger_text(&dir).contains(header));
-}
-
-#[test]
-fn corrupt_ledger_line_refuses_capture() {
-    let dir = tempfile::tempdir().unwrap();
+fn corrupt_ledger_line_refuses_capture() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     init(&dir);
     let path = dir.path().join(".kaya").join("ledger.jsonl");
-    std::fs::write(&path, "{not json at all\n").unwrap();
+    std::fs::write(&path, "{not json at all\n")
+        .unwrap_or_else(|error| panic!("write corrupt ledger line: {error}"));
     let output = run(&dir, &["note", "text", "--actor", "sasha"]);
     assert!(
         output.status.code().is_some_and(|code| code != 0),
         "capture refuses a ledger with an interior malformed line instead of serving a subset"
     );
     assert_eq!(ledger_lines(&dir).len(), 1, "the refusal appends nothing");
+    Ok(())
 }

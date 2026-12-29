@@ -18,111 +18,120 @@ use kaya::promotion::PromotionState;
 
 const EXPERIMENT: &str = "p/Experiment/exp1";
 
-fn node(builder: &mut GraphBuilder, id: &str, entity: EntityType) {
+type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn node(builder: &mut GraphBuilder, id: &str, entity: EntityType) -> TestResult<()> {
     builder
         .entity(id, entity, serde_json::json!({}))
-        .expect("node id is namespace-qualified");
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
-fn edge(builder: &mut GraphBuilder, relationship: Relationship, from: &str, to: &str) {
+fn edge(
+    builder: &mut GraphBuilder,
+    relationship: Relationship,
+    from: &str,
+    to: &str,
+) -> TestResult<()> {
     builder
         .relationship(relationship, from, to)
-        .expect("relationship direction follows the grammar");
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// One experiment carrying both declared intent and observed execution.
-fn graph_with_intent_and_run() -> Graph {
+fn graph_with_intent_and_run() -> TestResult<Graph> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, EXPERIMENT, EntityType::Experiment);
-    node(&mut builder, "p/Question/q1", EntityType::Question);
-    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis);
-    node(&mut builder, "p/Run/r1", EntityType::Run);
-    node(&mut builder, "p/Observation/o1", EntityType::Observation);
-    node(&mut builder, "p/Finding/f1", EntityType::Finding);
+    node(&mut builder, EXPERIMENT, EntityType::Experiment)?;
+    node(&mut builder, "p/Question/q1", EntityType::Question)?;
+    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis)?;
+    node(&mut builder, "p/Run/r1", EntityType::Run)?;
+    node(&mut builder, "p/Observation/o1", EntityType::Observation)?;
+    node(&mut builder, "p/Finding/f1", EntityType::Finding)?;
 
     edge(
         &mut builder,
         Relationship::Investigates,
         "p/Question/q1",
         EXPERIMENT,
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Predicts,
         "p/Hypothesis/h1",
         EXPERIMENT,
-    );
-    edge(&mut builder, Relationship::Executes, "p/Run/r1", EXPERIMENT);
+    )?;
+    edge(&mut builder, Relationship::Executes, "p/Run/r1", EXPERIMENT)?;
     edge(
         &mut builder,
         Relationship::Observes,
         "p/Observation/o1",
         "p/Run/r1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Derives,
         "p/Finding/f1",
         "p/Observation/o1",
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build().map_err(|e| e.to_string())?)
 }
 
 /// Intent only: a question and a hypothesis, but no run events.
-fn graph_without_runs() -> Graph {
+fn graph_without_runs() -> TestResult<Graph> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, EXPERIMENT, EntityType::Experiment);
-    node(&mut builder, "p/Question/q1", EntityType::Question);
-    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis);
+    node(&mut builder, EXPERIMENT, EntityType::Experiment)?;
+    node(&mut builder, "p/Question/q1", EntityType::Question)?;
+    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis)?;
 
     edge(
         &mut builder,
         Relationship::Investigates,
         "p/Question/q1",
         EXPERIMENT,
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Predicts,
         "p/Hypothesis/h1",
         EXPERIMENT,
-    );
-    builder.build().expect("graph is valid")
+    )?;
+    Ok(builder.build().map_err(|e| e.to_string())?)
 }
 
 /// A question and a bare run: the record has a run group and nothing else.
-fn graph_with_intent_and_a_bare_run() -> Graph {
+fn graph_with_intent_and_a_bare_run() -> TestResult<Graph> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, EXPERIMENT, EntityType::Experiment);
-    node(&mut builder, "p/Question/q1", EntityType::Question);
-    node(&mut builder, "p/Run/r1", EntityType::Run);
+    node(&mut builder, EXPERIMENT, EntityType::Experiment)?;
+    node(&mut builder, "p/Question/q1", EntityType::Question)?;
+    node(&mut builder, "p/Run/r1", EntityType::Run)?;
 
     edge(
         &mut builder,
         Relationship::Investigates,
         "p/Question/q1",
         EXPERIMENT,
-    );
-    edge(&mut builder, Relationship::Executes, "p/Run/r1", EXPERIMENT);
-    builder.build().expect("graph is valid")
+    )?;
+    edge(&mut builder, Relationship::Executes, "p/Run/r1", EXPERIMENT)?;
+    Ok(builder.build().map_err(|e| e.to_string())?)
 }
 
 /// Records only: one executed run and no declared intent at all.
-fn graph_with_run_only() -> Graph {
+fn graph_with_run_only() -> TestResult<Graph> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, EXPERIMENT, EntityType::Experiment);
-    node(&mut builder, "p/Run/r1", EntityType::Run);
+    node(&mut builder, EXPERIMENT, EntityType::Experiment)?;
+    node(&mut builder, "p/Run/r1", EntityType::Run)?;
 
-    edge(&mut builder, Relationship::Executes, "p/Run/r1", EXPERIMENT);
-    builder.build().expect("graph is valid")
+    edge(&mut builder, Relationship::Executes, "p/Run/r1", EXPERIMENT)?;
+    Ok(builder.build().map_err(|e| e.to_string())?)
 }
 
 fn promotion() -> PromotionState {
     PromotionState::default()
 }
 
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).expect("projection file exists")
+fn read(path: &Path) -> TestResult<String> {
+    Ok(fs::read_to_string(path)?)
 }
 
 fn begin(name: &str) -> String {
@@ -138,18 +147,18 @@ fn occurrences(haystack: &str, needle: &str) -> usize {
 }
 
 /// Body bytes between a generated block's begin and end markers.
-fn block_body(doc: &str, name: &str) -> String {
+fn block_body(doc: &str, name: &str) -> TestResult<String> {
     let begin = begin(name);
     let end = end(name);
     let start = doc
         .find(&begin)
-        .unwrap_or_else(|| panic!("block {name} has a begin marker"))
+        .ok_or(format!("block {name} has a begin marker"))?
         + begin.len();
     let stop = doc[start..]
         .find(&end)
-        .unwrap_or_else(|| panic!("block {name} has an end marker"))
+        .ok_or(format!("block {name} has an end marker"))?
         + start;
-    doc[start..stop].to_string()
+    Ok(doc[start..stop].to_string())
 }
 
 const AUTHORED_DOC: &str = "\
@@ -170,7 +179,7 @@ Tail prose.
 ";
 
 #[test]
-fn unknown_kind_is_refused_with_a_label_and_vocabulary() {
+fn unknown_kind_is_refused_with_a_label_and_vocabulary() -> TestResult<()> {
     assert_eq!(Kind::parse("experiment-report"), None);
     assert_eq!(Family::parse("archive"), None);
 
@@ -191,7 +200,8 @@ fn unknown_kind_is_refused_with_a_label_and_vocabulary() {
     );
 
     let block_error = classify_block("exploration.experiment-report")
-        .expect_err("a block outside the vocabulary is refused");
+        .err()
+        .ok_or("a block outside the vocabulary is refused")?;
     assert_eq!(block_error.label, LABEL_LEGACY_BLOCK);
     assert!(
         block_error
@@ -216,12 +226,12 @@ fn unknown_kind_is_refused_with_a_label_and_vocabulary() {
             );
         }
     }
+    Ok(())
 }
 
 #[test]
-fn legacy_block_name_is_refused_before_writing() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = dir.path().join("dossier.md");
+fn legacy_block_name_is_refused_before_writing() -> TestResult<()> {
+    let graph = graph_with_intent_and_run()?;
     let legacy_doc = "\
 # Research notes
 
@@ -241,41 +251,82 @@ foreign managed block bytes
 - p/Run/r1
 <!-- kaya:end generated:experiment-report -->
 ";
-    fs::write(&path, legacy_doc).expect("seed legacy document");
-
-    let error = build(
-        &graph_with_intent_and_run(),
-        EXPERIMENT,
-        &path,
-        &promotion(),
-    )
-    .expect_err("a legacy block name is refused");
-
-    assert_eq!(error.label, LABEL_LEGACY_BLOCK);
-    assert!(
-        error.message.contains("experiment-report"),
-        "the refusal names the block: {}",
-        error.message
+    // These bytes equal what the fixture graph renders, so a build that only
+    // compares bodies would call both blocks unchanged instead of refusing.
+    let record_block = format!(
+        "{}\n## Runs\n\n- p/Run/r1\n\n## Observations\n\n- p/Observation/o1\n\n## Findings\n\n- p/Finding/f1\n{}",
+        begin(RECORD_BLOCK),
+        end(RECORD_BLOCK)
     );
-    assert_eq!(read(&path), legacy_doc, "refusal writes no bytes");
+    let duplicate = format!(
+        "# Notes\n\n<!-- kaya:authored -->\nTwo identical blocks were pasted here.\n<!-- kaya:end authored -->\n\n{record_block}\n\n{record_block}"
+    );
+    let specification_block = format!(
+        "{}\n## Question\n\n- p/Question/q1\n{}",
+        begin(SPECIFICATION_BLOCK),
+        end(SPECIFICATION_BLOCK)
+    );
+    let legacy_block = format!(
+        "{}\n## Runs\n\n- p/Run/r1\n{}",
+        begin("experiment-report"),
+        end("experiment-report")
+    );
+    let positioned = format!("# Notes\n\n{specification_block}\n\n{legacy_block}\n");
+
+    let cases = [
+        (
+            legacy_doc,
+            LABEL_LEGACY_BLOCK,
+            "experiment-report",
+            "a legacy block name is refused",
+        ),
+        (
+            duplicate.as_str(),
+            "kaya.projection.managed_grammar",
+            RECORD_BLOCK,
+            "a duplicated generated block is refused",
+        ),
+        (
+            positioned.as_str(),
+            LABEL_LEGACY_BLOCK,
+            "experiment-report",
+            "a legacy block is refused wherever it sits",
+        ),
+    ];
+    for (document, expected_label, expected_block, context) in cases {
+        let dir = TempDir::new()?;
+        let path = dir.path().join("dossier.md");
+        fs::write(&path, document)?;
+
+        let error = build(&graph, EXPERIMENT, &path, &promotion())
+            .err()
+            .ok_or(context)?;
+
+        assert_eq!(
+            error.label, expected_label,
+            "{context}: the refusal carries its label"
+        );
+        assert!(
+            error.message.contains(expected_block),
+            "{context}: the refusal names the offending block: {}",
+            error.message
+        );
+        assert_eq!(read(&path)?, document, "{context}: refusal writes no bytes");
+    }
+    Ok(())
 }
 
 #[test]
-fn intent_and_record_blocks_do_not_mix() {
-    let dir = TempDir::new().expect("temp dir");
+fn intent_and_record_blocks_do_not_mix() -> TestResult<()> {
+    let dir = TempDir::new()?;
     let path = dir.path().join("dossier.md");
 
-    build(
-        &graph_with_intent_and_run(),
-        EXPERIMENT,
-        &path,
-        &promotion(),
-    )
-    .expect("dossier builds");
-    let after = read(&path);
+    let graph = graph_with_intent_and_run()?;
+    build(&graph, EXPERIMENT, &path, &promotion()).map_err(|e| e.to_string())?;
+    let after = read(&path)?;
 
-    let specification = block_body(&after, SPECIFICATION_BLOCK);
-    let record = block_body(&after, RECORD_BLOCK);
+    let specification = block_body(&after, SPECIFICATION_BLOCK)?;
+    let record = block_body(&after, RECORD_BLOCK)?;
 
     for intent in ["p/Question/q1", "p/Hypothesis/h1"] {
         assert!(
@@ -318,24 +369,25 @@ fn intent_and_record_blocks_do_not_mix() {
         1,
         "record block is closed once"
     );
+    Ok(())
 }
 
 #[test]
-fn empty_kind_leaves_no_section_and_reports_omission() {
-    let dir = TempDir::new().expect("temp dir");
+fn empty_kind_leaves_no_section_and_reports_omission() -> TestResult<()> {
+    let dir = TempDir::new()?;
     let path = dir.path().join("dossier.md");
-    fs::write(&path, AUTHORED_DOC).expect("seed authored document");
+    fs::write(&path, AUTHORED_DOC)?;
 
     let expected = vec![Omitted {
         family: "exploration",
         kind: "experiment-record",
         reason: REASON_NO_RECORDS,
     }];
-    let built = build(&graph_without_runs(), EXPERIMENT, &path, &promotion())
-        .expect("intent-only dossier builds");
+    let graph = graph_without_runs()?;
+    let built = build(&graph, EXPERIMENT, &path, &promotion()).map_err(|e| e.to_string())?;
     assert_eq!(built.omitted, expected);
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert!(
         !after.contains(&begin(RECORD_BLOCK)),
         "no record block is written: {after}"
@@ -352,10 +404,9 @@ fn empty_kind_leaves_no_section_and_reports_omission() {
         begin(RECORD_BLOCK),
         end(RECORD_BLOCK)
     );
-    fs::write(&path, seeded).expect("seed stale record block");
+    fs::write(&path, seeded)?;
 
-    let rebuilt = build(&graph_without_runs(), EXPERIMENT, &path, &promotion())
-        .expect("rebuild removes the empty kind");
+    let rebuilt = build(&graph, EXPERIMENT, &path, &promotion()).map_err(|e| e.to_string())?;
     assert_eq!(rebuilt.omitted, expected);
     assert!(
         !rebuilt.summary.recomputed.is_empty(),
@@ -363,7 +414,7 @@ fn empty_kind_leaves_no_section_and_reports_omission() {
         rebuilt.summary.recomputed
     );
 
-    let cleaned = read(&path);
+    let cleaned = read(&path)?;
     assert!(
         !cleaned.contains(&begin(RECORD_BLOCK)),
         "stale record block is gone: {cleaned}"
@@ -374,8 +425,7 @@ fn empty_kind_leaves_no_section_and_reports_omission() {
     );
     assert!(cleaned.contains(AUTHORED_DOC), "authored bytes survive");
 
-    let repeat =
-        build(&graph_without_runs(), EXPERIMENT, &path, &promotion()).expect("repeat build");
+    let repeat = build(&graph, EXPERIMENT, &path, &promotion()).map_err(|e| e.to_string())?;
     assert!(
         repeat.summary.recomputed.is_empty(),
         "nothing left to recompute: {:?}",
@@ -389,16 +439,17 @@ fn empty_kind_leaves_no_section_and_reports_omission() {
         "repeat build reports the document unchanged: {:?}",
         repeat.summary.unchanged
     );
-    assert_eq!(read(&path), cleaned, "unchanged body means no rewrite");
+    assert_eq!(read(&path)?, cleaned, "unchanged body means no rewrite");
+    Ok(())
 }
 
 #[test]
-fn specification_without_runs_renders_and_record_is_omitted() {
-    let dir = TempDir::new().expect("temp dir");
+fn specification_without_runs_renders_and_record_is_omitted() -> TestResult<()> {
+    let dir = TempDir::new()?;
     let path = dir.path().join("dossier.md");
 
-    let built = build(&graph_without_runs(), EXPERIMENT, &path, &promotion())
-        .expect("intent-only dossier builds");
+    let graph = graph_without_runs()?;
+    let built = build(&graph, EXPERIMENT, &path, &promotion()).map_err(|e| e.to_string())?;
     assert_eq!(
         built.omitted,
         vec![Omitted {
@@ -408,8 +459,8 @@ fn specification_without_runs_renders_and_record_is_omitted() {
         }]
     );
 
-    let after = read(&path);
-    let specification = block_body(&after, SPECIFICATION_BLOCK);
+    let after = read(&path)?;
+    let specification = block_body(&after, SPECIFICATION_BLOCK)?;
     assert!(
         specification.contains("p/Hypothesis/h1"),
         "specification renders the declared hypothesis: {specification}"
@@ -426,10 +477,11 @@ fn specification_without_runs_renders_and_record_is_omitted() {
         !after.contains("_(none)_"),
         "no placeholder row is emitted: {after}"
     );
+    Ok(())
 }
 
 #[test]
-fn every_kind_names_its_block_family_dot_kind() {
+fn every_kind_names_its_block_family_dot_kind() -> TestResult<()> {
     let mut names = BTreeSet::new();
     for kind in Kind::ALL {
         let name = kind.block_name();
@@ -464,8 +516,9 @@ fn every_kind_names_its_block_family_dot_kind() {
         }
     }
 
-    let error =
-        classify_block("orientation.finding").expect_err("a family-mismatched block is refused");
+    let error = classify_block("orientation.finding")
+        .err()
+        .ok_or("a family-mismatched block is refused")?;
     assert_eq!(error.label, LABEL_LEGACY_BLOCK);
     assert!(
         error.message.contains("orientation.finding"),
@@ -473,28 +526,24 @@ fn every_kind_names_its_block_family_dot_kind() {
         error.message
     );
     assert_eq!(Kind::parse("finding"), None);
+    Ok(())
 }
 
 #[test]
-fn record_block_omits_empty_groups() {
-    let dir = TempDir::new().expect("temp dir");
+fn record_block_omits_empty_groups() -> TestResult<()> {
+    let dir = TempDir::new()?;
     let path = dir.path().join("dossier.md");
 
-    build(
-        &graph_with_intent_and_a_bare_run(),
-        EXPERIMENT,
-        &path,
-        &promotion(),
-    )
-    .expect("dossier builds");
+    let graph = graph_with_intent_and_a_bare_run()?;
+    build(&graph, EXPERIMENT, &path, &promotion()).map_err(|e| e.to_string())?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert!(
         after.contains(&begin(RECORD_BLOCK)),
         "a run makes the record non-empty: {after}"
     );
 
-    let record = block_body(&after, RECORD_BLOCK);
+    let record = block_body(&after, RECORD_BLOCK)?;
     assert!(
         record.contains("## Runs"),
         "the populated group keeps its heading: {record}"
@@ -513,15 +562,16 @@ fn record_block_omits_empty_groups() {
         !record.contains("_(none)_"),
         "an empty group renders no placeholder: {record}"
     );
+    Ok(())
 }
 
 #[test]
-fn specification_kind_is_omitted_for_a_record_only_experiment() {
-    let dir = TempDir::new().expect("temp dir");
+fn specification_kind_is_omitted_for_a_record_only_experiment() -> TestResult<()> {
+    let dir = TempDir::new()?;
     let path = dir.path().join("dossier.md");
 
-    let built = build(&graph_with_run_only(), EXPERIMENT, &path, &promotion())
-        .expect("record-only dossier builds");
+    let graph = graph_with_run_only()?;
+    let built = build(&graph, EXPERIMENT, &path, &promotion()).map_err(|e| e.to_string())?;
     assert_eq!(
         built.omitted,
         vec![Omitted {
@@ -532,7 +582,7 @@ fn specification_kind_is_omitted_for_a_record_only_experiment() {
         "the empty specification kind is reported once"
     );
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert!(
         !after.contains(&begin(SPECIFICATION_BLOCK)),
         "no specification block is written: {after}"
@@ -553,10 +603,11 @@ fn specification_kind_is_omitted_for_a_record_only_experiment() {
         "an omitted kind has no source-map entry: {:?}",
         built.summary.sources
     );
+    Ok(())
 }
 
 #[test]
-fn classify_block_admits_every_vocabulary_name() {
+fn classify_block_admits_every_vocabulary_name() -> TestResult<()> {
     let mut expected_names = Vec::new();
     for kind in Kind::ALL {
         let name = kind.block_name();
@@ -592,89 +643,18 @@ fn classify_block_admits_every_vocabulary_name() {
         );
     }
 
-    let error =
-        classify_block("orientation.finding").expect_err("a family-mismatched block is refused");
+    let error = classify_block("orientation.finding")
+        .err()
+        .ok_or("a family-mismatched block is refused")?;
     assert_eq!(
         error.label, LABEL_LEGACY_BLOCK,
         "a kind under the wrong family is a legacy block"
     );
+    Ok(())
 }
 
 #[test]
-fn duplicate_generated_block_is_refused() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = dir.path().join("dossier.md");
-    // These bytes equal what the fixture graph renders, so a build that only
-    // compares bodies would call both blocks unchanged instead of refusing.
-    let record_block = format!(
-        "{}\n## Runs\n\n- p/Run/r1\n\n## Observations\n\n- p/Observation/o1\n\n## Findings\n\n- p/Finding/f1\n{}",
-        begin(RECORD_BLOCK),
-        end(RECORD_BLOCK)
-    );
-    let duplicate = format!(
-        "# Notes\n\n<!-- kaya:authored -->\nTwo identical blocks were pasted here.\n<!-- kaya:end authored -->\n\n{record_block}\n\n{record_block}"
-    );
-    fs::write(&path, &duplicate).expect("seed duplicate blocks");
-
-    let error = build(
-        &graph_with_intent_and_run(),
-        EXPERIMENT,
-        &path,
-        &promotion(),
-    )
-    .expect_err("a duplicated generated block is refused");
-
-    assert_eq!(
-        error.label, "kaya.projection.managed_grammar",
-        "a duplicate block breaks the managed grammar"
-    );
-    assert!(
-        error.message.contains(RECORD_BLOCK),
-        "the refusal names the duplicated block: {}",
-        error.message
-    );
-    assert_eq!(read(&path), duplicate, "refusal writes no bytes");
-}
-
-#[test]
-fn legacy_block_after_a_valid_block_is_refused() {
-    let dir = TempDir::new().expect("temp dir");
-    let path = dir.path().join("dossier.md");
-    let specification_block = format!(
-        "{}\n## Question\n\n- p/Question/q1\n{}",
-        begin(SPECIFICATION_BLOCK),
-        end(SPECIFICATION_BLOCK)
-    );
-    let legacy_block = format!(
-        "{}\n## Runs\n\n- p/Run/r1\n{}",
-        begin("experiment-report"),
-        end("experiment-report")
-    );
-    let doc = format!("# Notes\n\n{specification_block}\n\n{legacy_block}\n");
-    fs::write(&path, &doc).expect("seed a valid block followed by a legacy block");
-
-    let error = build(
-        &graph_with_intent_and_run(),
-        EXPERIMENT,
-        &path,
-        &promotion(),
-    )
-    .expect_err("a legacy block is refused wherever it sits");
-
-    assert_eq!(
-        error.label, LABEL_LEGACY_BLOCK,
-        "the refusal carries the legacy-block label"
-    );
-    assert!(
-        error.message.contains("experiment-report"),
-        "the refusal names the legacy block: {}",
-        error.message
-    );
-    assert_eq!(read(&path), doc, "refusal writes no bytes");
-}
-
-#[test]
-fn remove_generated_preserves_bytes_around_a_mid_document_block() {
+fn remove_generated_preserves_bytes_around_a_mid_document_block() -> TestResult<()> {
     let document = concat!(
         "Authored prefix prose.\n",
         "\n",
@@ -704,10 +684,10 @@ fn remove_generated_preserves_bytes_around_a_mid_document_block() {
         "Trailing prose.\n",
     );
 
-    let removed =
-        remove_generated(document, RECORD_BLOCK).expect("the document grammar is well formed");
+    let removed = remove_generated(document, RECORD_BLOCK).map_err(|e| e.to_string())?;
     assert_eq!(
         removed, expected,
         "the block and its one separator line are gone; every other byte is identical"
     );
+    Ok(())
 }

@@ -13,17 +13,17 @@ use crate::tampering::worktree_bytes;
 /// A record holding three capture sources: a wai artifact, the one recent
 /// commit, and a completed libtest run, committed with its projections.
 /// Returns the commit the capture frontier must name.
-fn record_with_captured_sources(root: &Path) -> String {
-    let captured = head_sha(root);
-    add_wai_artifact(root);
-    run_ok(root, &["import", "wai"]);
-    run_ok(root, &["import", "git", "--limit", "1"]);
-    let report = write_libtest_report(root);
-    let report = report.to_str().expect("the report path is UTF-8");
-    run_ok(root, &["import", "test", "--report", report]);
-    run_ok(root, &["build"]);
-    run_ok(root, &["publish"]);
-    git(root, &["add", "--all"]);
+fn record_with_captured_sources(root: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    let captured = head_sha(root)?;
+    add_wai_artifact(root)?;
+    run_ok(root, &["import", "wai"])?;
+    run_ok(root, &["import", "git", "--limit", "1"])?;
+    let report = write_libtest_report(root)?;
+    let report = report.to_str().ok_or("the report path is UTF-8")?;
+    run_ok(root, &["import", "test", "--report", report])?;
+    run_ok(root, &["build"])?;
+    run_ok(root, &["publish"])?;
+    git(root, &["add", "--all"])?;
     git(
         root,
         &[
@@ -32,17 +32,17 @@ fn record_with_captured_sources(root: &Path) -> String {
             "--message",
             "record imported observations",
         ],
-    );
-    captured
+    )?;
+    Ok(captured)
 }
 
 #[test]
-fn check_facts_test_runner_source() {
-    let fixture = Fixture::new();
+fn check_facts_test_runner_source() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
     let root = fixture.root();
-    let captured = record_with_captured_sources(root);
+    let captured = record_with_captured_sources(root)?;
 
-    let output = fixture.output(&["check"]);
+    let output = fixture.output(&["check"])?;
 
     assert_eq!(
         exit_code(&output),
@@ -55,7 +55,7 @@ fn check_facts_test_runner_source() {
     let facts = record_facts(&envelope);
 
     // The report describes the verified ledger without parsing it again.
-    assert_facts_match_ledger(facts, root, &envelope);
+    assert_facts_match_ledger(facts, root, &envelope)?;
 
     // A record with more than one source still carries a capture frontier.
     assert_eq!(
@@ -82,7 +82,7 @@ fn check_facts_test_runner_source() {
     );
     assert_eq!(
         counts.values().sum::<u64>(),
-        ledger_events(root).len() as u64,
+        ledger_events(root)?.len() as u64,
         "the canonical counts partition every event: {envelope}"
     );
     assert!(
@@ -100,19 +100,19 @@ fn check_facts_test_runner_source() {
         omitted.contains(&"understanding.decision-record".to_owned()),
         "the seed holds no decision, so that kind is omitted for no-records: {envelope}"
     );
+    Ok(())
 }
 
 #[test]
-fn check_facts_turu_source() {
-    let fixture = Fixture::new();
+fn check_facts_turu_source() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
     let root = fixture.root();
 
     // A record holding one turu whisper-bundle entry beside the seed's model
     // events: the entry is observed, never interpreted, and counted under the
     // turu source alone.
-    record_with_turu_source(root);
-
-    let output = fixture.output(&["check"]);
+    record_with_turu_source(root)?;
+    let output = fixture.output(&["check"])?;
 
     assert_eq!(
         exit_code(&output),
@@ -148,6 +148,7 @@ fn check_facts_turu_source() {
             .unwrap_or_else(|| panic!("check reports an integer event count: {envelope}")),
         "the canonical counts partition every event: {envelope}"
     );
+    Ok(())
 }
 
 /// The fact set the dated-commits record must report.
@@ -162,38 +163,36 @@ struct ParityExpectations {
 /// a wai artifact: the tip carries the earlier author date, so only a
 /// frontier ordered by record time names the commit the record observed
 /// later.
-fn dated_commit_record(root: &Path) -> ParityExpectations {
+fn dated_commit_record(root: &Path) -> Result<ParityExpectations, Box<dyn std::error::Error>> {
     let notes = root.join("notes");
-    fs::create_dir_all(&notes).expect("create the notes directory");
+    fs::create_dir_all(&notes)?;
 
-    fs::write(notes.join("observed-later.md"), "# observed later\n")
-        .expect("write the later-dated note");
-    git(root, &["add", "--all"]);
+    fs::write(notes.join("observed-later.md"), "# observed later\n")?;
+    git(root, &["add", "--all"])?;
     commit_dated(
         root,
         "observe the later-dated commit",
         "2026-11-19T00:00:00+00:00",
         "2026-11-19T00:00:00+00:00",
-    );
-    let later_dated = head_sha(root);
+    )?;
+    let later_dated = head_sha(root)?;
 
-    fs::write(notes.join("observed-earlier.md"), "# observed earlier\n")
-        .expect("write the earlier-dated note");
-    git(root, &["add", "--all"]);
+    fs::write(notes.join("observed-earlier.md"), "# observed earlier\n")?;
+    git(root, &["add", "--all"])?;
     commit_dated(
         root,
         "observe the earlier-dated commit",
         "2026-11-17T00:00:00+00:00",
         "2026-11-21T00:00:00+00:00",
-    );
-    let later_logged = head_sha(root);
+    )?;
+    let later_logged = head_sha(root)?;
     assert_ne!(
         later_dated, later_logged,
         "the two dated commits are distinct"
     );
 
-    record_with_two_sources(root, "2");
-    let events = ledger_events(root);
+    record_with_two_sources(root, "2")?;
+    let events = ledger_events(root)?;
     let imported = events
         .iter()
         .filter(|event| event["type"] == json!("capture.commit.observed"))
@@ -203,14 +202,14 @@ fn dated_commit_record(root: &Path) -> ParityExpectations {
         2,
         "the limit imports both dated commits: {imported:?}"
     );
-    ParityExpectations {
+    Ok(ParityExpectations {
         // The later author date wins, not the later log entry the import read
         // last.
         frontier: later_dated,
         timestamp: newest_timestamp(&events),
-        digest: sha256_hex(&worktree_bytes(root, LEDGER)),
+        digest: sha256_hex(&worktree_bytes(root, LEDGER)?),
         events: events.len(),
-    }
+    })
 }
 
 /// Assert one check run reports the expected fact set over the record.
@@ -260,16 +259,16 @@ fn assert_facts_parity(output: &Output, expected: &ParityExpectations) {
 }
 
 #[test]
-fn check_facts_property() {
-    let fixture = Fixture::new();
+fn check_facts_property() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
     let root = fixture.root();
-    let expected = dated_commit_record(root);
+    let expected = dated_commit_record(root)?;
 
     // The same committed bytes read through the worktree and through the
     // index must yield one fact set: the facts describe the verified record,
     // not the read path.
-    let worktree = fixture.output(&["check"]);
-    let index = fixture.output(&["check", "--index"]);
+    let worktree = fixture.output(&["check"])?;
+    let index = fixture.output(&["check", "--index"])?;
     for output in [&worktree, &index] {
         assert_facts_parity(output, &expected);
     }
@@ -279,4 +278,5 @@ fn check_facts_property() {
         parse_envelope(&index)["data"],
         "worktree and index modes report identical facts for identical bytes"
     );
+    Ok(())
 }

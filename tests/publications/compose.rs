@@ -28,8 +28,8 @@ fn shared_fact_built(out: &Path) -> kaya::publication::Built {
 }
 
 #[test]
-fn shared_fact_is_rendered_once_with_a_cross_reference() {
-    let tmp = TempDir::new().expect("temp dir");
+fn shared_fact_is_rendered_once_with_a_cross_reference() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
     let built = shared_fact_built(&out);
 
@@ -40,8 +40,8 @@ fn shared_fact_is_rendered_once_with_a_cross_reference() {
         "product and package pages are sorted by name"
     );
 
-    let tree = read_tree(&out);
-    let pages = markdown(&tree);
+    let tree = read_tree(&out)?;
+    let pages = markdown(&tree)?;
     let occurrences: usize = pages
         .values()
         .map(|text| text.matches(OVERVIEW_BODY).count())
@@ -55,7 +55,7 @@ fn shared_fact_is_rendered_once_with_a_cross_reference() {
         .iter()
         .find(|(_, text)| text.contains(OVERVIEW_BODY))
         .map(|(path, _)| path.clone())
-        .expect("one product page carries the fact body");
+        .ok_or("one product page carries the fact body")?;
     let holder = holder_file.trim_end_matches(".md").to_owned();
     assert!(
         holder == "overview" || holder == "getting-started",
@@ -86,7 +86,7 @@ fn shared_fact_is_rendered_once_with_a_cross_reference() {
 
     let package_page = pages
         .get("project-site.md")
-        .expect("the package page is written");
+        .ok_or("the package page is written")?;
     assert!(
         !package_page.contains(OVERVIEW_BODY),
         "the package embeds no product body text: {package_page}"
@@ -97,12 +97,14 @@ fn shared_fact_is_rendered_once_with_a_cross_reference() {
             "- [overview](overview.md)",
             "- [getting-started](getting-started.md)",
         ],
-    );
+    )?;
+    Ok(())
 }
 
 #[test]
-fn product_without_backing_document_is_omitted_without_a_page() {
-    let tmp = TempDir::new().expect("temp dir");
+fn product_without_backing_document_is_omitted_without_a_page()
+-> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TempDir::new()?;
     let out = tmp.path().join("out");
 
     let decls = [
@@ -134,7 +136,7 @@ fn product_without_backing_document_is_omitted_without_a_page() {
         .omitted
         .iter()
         .find(|entry| entry.name == "tutorial")
-        .expect("the omission of tutorial is reported");
+        .ok_or("the omission of tutorial is reported")?;
     assert_eq!(
         omitted.reason, "no-backing-document",
         "the omission names its reason"
@@ -145,12 +147,12 @@ fn product_without_backing_document_is_omitted_without_a_page() {
         omitted.tier
     );
 
-    let tree = read_tree(&out);
-    let pages = markdown(&tree);
+    let tree = read_tree(&out)?;
+    let pages = markdown(&tree)?;
     let package_page = pages
         .get("project-site.md")
-        .expect("the package page is written");
-    let package_body = block_body(package_page, "publication.package.project-site");
+        .ok_or("the package page is written")?;
+    let package_body = block_body(package_page, "publication.package.project-site")?;
     let rows: Vec<&str> = package_body
         .lines()
         .filter(|line| !line.is_empty())
@@ -168,6 +170,7 @@ fn product_without_backing_document_is_omitted_without_a_page() {
         rows[1], "- tutorial — unavailable",
         "the package names the omitted product unavailable instead of linking a missing page"
     );
+    Ok(())
 }
 
 // 6. kaya.publications.format_attribution

@@ -289,7 +289,12 @@ fn build_contract(
 /// expected output: the runner holds no path to the document bytes.
 pub fn run(contract: &Contract, timeout: Duration) -> Outcome {
     let workspace = workspace_dir();
-    fs::create_dir_all(&workspace).expect("create the isolated doctest workspace");
+    if fs::create_dir_all(&workspace).is_err() {
+        return Outcome::Failed {
+            step: 0,
+            reason: Failure::Exit(127),
+        };
+    }
     let deadline = Instant::now() + timeout;
     let mut outcome = Outcome::Passed;
     for (index, step) in contract.steps.iter().enumerate() {
@@ -336,7 +341,7 @@ fn run_step(command: &str, workspace: &Path, deadline: Instant) -> Result<String
         // A spawn failure is the shell itself missing; report it under the
         // command-not-found convention so the fact stays a run fact.
         .map_err(|_| Failure::Exit(127))?;
-    let mut stdout = child.stdout.take().expect("stdout is piped");
+    let mut stdout = child.stdout.take().ok_or(Failure::Exit(127))?;
     let reader = std::thread::spawn(move || {
         let mut buffer = String::new();
         let _ = stdout.read_to_string(&mut buffer);
@@ -470,23 +475,23 @@ mod tests {
         format!("# Notes\n\nProse.\n\n{fence_block}\n")
     }
 
-    fn temp_dir(name: &str) -> PathBuf {
+    fn temp_dir(name: &str) -> std::io::Result<PathBuf> {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
+            .unwrap_or_default()
             .as_nanos();
         let dir =
             std::env::temp_dir().join(format!("kaya-doctest-{name}-{}-{nanos}", process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        dir
+        fs::create_dir_all(&dir)?;
+        Ok(dir)
     }
 
     // --- grammar and extraction ---
 
     #[test]
-    fn extract_parses_declared_contract() {
+    fn extract_parses_declared_contract() -> Result<(), Box<dyn std::error::Error>> {
         let document = authored(&fence("shell", "$ echo hello\nhello\n$ echo bye\nbye\n"));
-        let contracts = extract(&document).expect("the declared contract extracts");
+        let contracts = extract(&document)?;
         assert_eq!(contracts.len(), 1);
         let contract = &contracts[0];
         assert_eq!(contract.label, "doctest-1");
@@ -497,20 +502,26 @@ mod tests {
         assert_eq!(contract.steps[1].command, "echo bye");
         assert_eq!(contract.steps[1].expected, "bye");
         assert_eq!(contract.body, "$ echo hello\nhello\n$ echo bye\nbye\n");
+
+        Ok(())
     }
 
     #[test]
-    fn declared_label_is_used_verbatim() {
+    fn declared_label_is_used_verbatim() -> Result<(), Box<dyn std::error::Error>> {
         let document = authored(&fence("shell #build-check", "$ echo hello\nhello\n"));
-        let contracts = extract(&document).expect("the declared contract extracts");
+        let contracts = extract(&document)?;
         assert_eq!(contracts[0].label, "build-check");
+
+        Ok(())
     }
 
     #[test]
-    fn undeclared_fences_are_ignored() {
+    fn undeclared_fences_are_ignored() -> Result<(), Box<dyn std::error::Error>> {
         let document = authored("```bash\n$ echo hello\n```\n");
-        let contracts = extract(&document).expect("plain fences never refuse");
+        let contracts = extract(&document)?;
         assert!(contracts.is_empty());
+
+        Ok(())
     }
 
     #[test]
@@ -551,17 +562,19 @@ mod tests {
     // --- controlled runner ---
 
     #[test]
-    fn passing_run_completes() {
+    fn passing_run_completes() -> Result<(), Box<dyn std::error::Error>> {
         let document = authored(&fence("shell", "$ echo hello\nhello\n"));
-        let contract = &extract(&document).expect("the contract extracts")[0];
+        let contract = &extract(&document)?[0];
         let outcome = run(contract, Duration::from_secs(10));
         assert_eq!(outcome, Outcome::Passed);
+
+        Ok(())
     }
 
     #[test]
-    fn mismatched_output_fails_with_the_step() {
+    fn mismatched_output_fails_with_the_step() -> Result<(), Box<dyn std::error::Error>> {
         let document = authored(&fence("shell", "$ echo wrong\nhello\n"));
-        let contract = &extract(&document).expect("the contract extracts")[0];
+        let contract = &extract(&document)?[0];
         let outcome = run(contract, Duration::from_secs(10));
         assert_eq!(
             outcome,
@@ -570,12 +583,14 @@ mod tests {
                 reason: Failure::Mismatch
             }
         );
+
+        Ok(())
     }
 
     #[test]
-    fn nonzero_exit_fails_with_the_step() {
+    fn nonzero_exit_fails_with_the_step() -> Result<(), Box<dyn std::error::Error>> {
         let document = authored(&fence("shell", "$ exit 3\nnever\n"));
-        let contract = &extract(&document).expect("the contract extracts")[0];
+        let contract = &extract(&document)?[0];
         let outcome = run(contract, Duration::from_secs(10));
         assert_eq!(
             outcome,
@@ -584,12 +599,14 @@ mod tests {
                 reason: Failure::Exit(3)
             }
         );
+
+        Ok(())
     }
 
     #[test]
-    fn timeout_kills_a_hung_step() {
+    fn timeout_kills_a_hung_step() -> Result<(), Box<dyn std::error::Error>> {
         let document = authored(&fence("shell", "$ sleep 30\nnever\n"));
-        let contract = &extract(&document).expect("the contract extracts")[0];
+        let contract = &extract(&document)?[0];
         let started = Instant::now();
         let outcome = run(contract, Duration::from_millis(200));
         assert_eq!(
@@ -603,52 +620,57 @@ mod tests {
             started.elapsed() < Duration::from_secs(5),
             "the timeout must actually bound the run"
         );
+
+        Ok(())
     }
 
     #[test]
-    fn normalization_ignores_trailing_whitespace_and_crlf() {
+    fn normalization_ignores_trailing_whitespace_and_crlf() -> Result<(), Box<dyn std::error::Error>>
+    {
         let document = authored(&fence("shell", "$ printf 'hello  \\r\\n'\nhello\n"));
-        let contract = &extract(&document).expect("the contract extracts")[0];
+        let contract = &extract(&document)?[0];
         let outcome = run(contract, Duration::from_secs(10));
         assert_eq!(outcome, Outcome::Passed);
+
+        Ok(())
     }
 
     #[test]
-    fn failing_run_never_rewrites_expected_output() {
-        let dir = temp_dir("no-rewrite");
+    fn failing_run_never_rewrites_expected_output() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = temp_dir("no-rewrite")?;
         let path = dir.join("index.md");
         let document = authored(&fence("shell", "$ echo wrong\nhello\n"));
-        fs::write(&path, &document).unwrap();
-        let read_back = fs::read_to_string(&path).unwrap();
-        let contract = &extract(&read_back).expect("the contract extracts")[0];
+        fs::write(&path, &document)?;
+        let read_back = fs::read_to_string(&path)?;
+        let contract = &extract(&read_back)?[0];
         let outcome = run(contract, Duration::from_secs(10));
         assert!(matches!(outcome, Outcome::Failed { .. }));
         assert_eq!(
-            fs::read_to_string(&path).unwrap(),
+            fs::read_to_string(&path)?,
             document,
             "a failed run must leave the document bytes identical"
         );
         fs::remove_dir_all(&dir).ok();
+
+        Ok(())
     }
 
     // --- facts ---
 
     #[test]
-    fn doctest_counts_under_test_runner() {
-        let dir = temp_dir("facts");
+    fn doctest_counts_under_test_runner() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = temp_dir("facts")?;
         let report = dir.join("doctest-report.jsonl");
         fs::write(
             &report,
             "{\"type\":\"test\",\"event\":\"ok\"}\n{\"type\":\"test\",\"event\":\"ok\"}\n{\"type\":\"test\",\"event\":\"failed\"}\n",
-        )
-        .unwrap();
-        let event = capture_with_kind(&report, "kaya", Some("doctest")).expect("the fact captures");
+        )?;
+        let event = capture_with_kind(&report, "kaya", Some("doctest"))?;
         assert_eq!(event.r#type, "experiment.run.completed");
         assert_eq!(event.data.get("kind"), Some(&serde_json::json!("doctest")));
         assert_eq!(event.data.get("passed"), Some(&serde_json::json!(2)));
         assert_eq!(event.data.get("failed"), Some(&serde_json::json!(1)));
-        let replay =
-            capture_with_kind(&report, "kaya", Some("doctest")).expect("the replay captures");
+        let replay = capture_with_kind(&report, "kaya", Some("doctest"))?;
         assert_eq!(event.id, replay.id, "replaying a report is deterministic");
 
         let documents = std::collections::BTreeMap::new();
@@ -657,29 +679,31 @@ mod tests {
             "digest".to_string(),
             &documents,
             &[],
-        )
-        .expect("the facts derive");
+        )?;
         assert_eq!(facts.events_by_source.get("test-runner"), Some(&1));
         let named: usize = facts.events_by_source.values().sum();
         assert_eq!(named, 1, "no other source names the doctest run");
         fs::remove_dir_all(&dir).ok();
+
+        Ok(())
     }
 
     #[test]
-    fn libtest_capture_carries_no_kind() {
-        let dir = temp_dir("no-kind");
+    fn libtest_capture_carries_no_kind() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = temp_dir("no-kind")?;
         let report = dir.join("libtest.jsonl");
-        fs::write(&report, "{\"type\":\"test\",\"event\":\"ok\"}\n").unwrap();
-        let event = crate::adapters::testrunner::capture(&report, "kaya")
-            .expect("the libtest capture works");
+        fs::write(&report, "{\"type\":\"test\",\"event\":\"ok\"}\n")?;
+        let event = crate::adapters::testrunner::capture(&report, "kaya")?;
         assert!(event.data.get("kind").is_none());
         fs::remove_dir_all(&dir).ok();
+
+        Ok(())
     }
 
     // --- supersede ---
 
     #[test]
-    fn document_gate_refuses_a_malformed_doctest() {
+    fn document_gate_refuses_a_malformed_doctest() -> Result<(), Box<dyn std::error::Error>> {
         let document = authored(&fence("python", "$ print('hi')\nhi\n"));
         let error = crate::projection::validate_generated_blocks(&document)
             .expect_err("the document gate refuses an unlisted runner");
@@ -689,19 +713,20 @@ mod tests {
             error.message
         );
         let healthy = authored(&fence("shell", "$ echo hello\nhello\n"));
-        crate::projection::validate_generated_blocks(&healthy)
-            .expect("the document gate admits a well-formed contract");
+        crate::projection::validate_generated_blocks(&healthy)?;
+
+        Ok(())
     }
 
     #[test]
-    fn document_walk_is_recursive_and_sorted() {
-        let dir = temp_dir("walk");
+    fn document_walk_is_recursive_and_sorted() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = temp_dir("walk")?;
         let nested = dir.join("experiments");
-        fs::create_dir_all(&nested).unwrap();
-        fs::write(dir.join("b.md"), "b").unwrap();
-        fs::write(nested.join("c.md"), "c").unwrap();
-        fs::write(dir.join("a.txt"), "not a document").unwrap();
-        let found = collect_documents(&dir).expect("the walk succeeds");
+        fs::create_dir_all(&nested)?;
+        fs::write(dir.join("b.md"), "b")?;
+        fs::write(nested.join("c.md"), "c")?;
+        fs::write(dir.join("a.txt"), "not a document")?;
+        let found = collect_documents(&dir)?;
         let names: Vec<String> = found
             .iter()
             .filter_map(|path| {
@@ -715,37 +740,39 @@ mod tests {
             "nested .md found, sorted, no .txt"
         );
         fs::remove_dir_all(&dir).ok();
+
+        Ok(())
     }
 
     #[cfg(unix)]
     #[test]
-    fn document_walk_skips_symlinks() {
+    fn document_walk_skips_symlinks() -> Result<(), Box<dyn std::error::Error>> {
         use std::os::unix::fs::symlink;
-        let dir = temp_dir("walk-symlink");
-        fs::write(dir.join("a.md"), "a").unwrap();
-        symlink(&dir, dir.join("cycle")).unwrap();
-        let found = collect_documents(&dir).expect("the walk terminates despite the cycle");
+        let dir = temp_dir("walk-symlink")?;
+        fs::write(dir.join("a.md"), "a")?;
+        symlink(&dir, dir.join("cycle"))?;
+        let found = collect_documents(&dir)?;
         assert_eq!(found.len(), 1, "the symlinked directory is skipped");
         fs::remove_dir_all(&dir).ok();
+
+        Ok(())
     }
 
     #[test]
-    fn supersede_appends_through_the_ledger() {
-        let dir = temp_dir("supersede-ledger");
+    fn supersede_appends_through_the_ledger() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = temp_dir("supersede-ledger")?;
         let actor = Actor {
             r#type: ActorType::Human,
             name: "sasha".to_string(),
         };
         let hash = contract_hash("$ echo hello\nhello\n");
-        let first = supersede_event("docs/research/index.md#doctest-1", &hash, None, &actor)
-            .expect("a human may supersede");
+        let first = supersede_event("docs/research/index.md#doctest-1", &hash, None, &actor)?;
         // Ledger::open refuses a nonexistent record, exactly like the CLI does
         // before `kaya init`; an empty file is an initialized empty ledger.
-        fs::File::create(dir.join("ledger.jsonl")).unwrap();
-        let mut ledger =
-            crate::ledger::Ledger::open(dir.join("ledger.jsonl")).expect("the ledger opens");
+        fs::File::create(dir.join("ledger.jsonl"))?;
+        let mut ledger = crate::ledger::Ledger::open(dir.join("ledger.jsonl"))?;
         assert!(matches!(
-            ledger.append(&first).expect("the first supersede appends"),
+            ledger.append(&first)?,
             crate::ledger::AppendOutcome::Appended
         ));
         let second = supersede_event(
@@ -753,22 +780,20 @@ mod tests {
             &hash,
             Some(&first.id),
             &actor,
-        )
-        .expect("a chained supersede builds");
+        )?;
         assert!(matches!(
-            ledger
-                .append(&second)
-                .expect("the chained supersede appends"),
+            ledger.append(&second)?,
             crate::ledger::AppendOutcome::Appended
         ));
         drop(ledger);
-        crate::ledger::Ledger::open(dir.join("ledger.jsonl"))
-            .expect("the ledger reloads with both supersede events");
+        crate::ledger::Ledger::open(dir.join("ledger.jsonl"))?;
         fs::remove_dir_all(&dir).ok();
+
+        Ok(())
     }
 
     #[test]
-    fn supersede_records_a_human_event() {
+    fn supersede_records_a_human_event() -> Result<(), Box<dyn std::error::Error>> {
         let actor = Actor {
             r#type: ActorType::Human,
             name: "sasha".to_string(),
@@ -778,8 +803,7 @@ mod tests {
             &contract_hash("$ echo hello\nhello\n"),
             Some("evt-previous"),
             &actor,
-        )
-        .expect("a human may supersede");
+        )?;
         assert_eq!(event.r#type, "verification.doctest.superseded");
         assert_eq!(event.subject.r#type, "Doctest");
         assert_eq!(event.subject.id, "docs/research/index.md#doctest-1");
@@ -791,10 +815,12 @@ mod tests {
             event.data.get("supersedes"),
             Some(&serde_json::json!("evt-previous"))
         );
+
+        Ok(())
     }
 
     #[test]
-    fn supersede_without_previous_names_no_event() {
+    fn supersede_without_previous_names_no_event() -> Result<(), Box<dyn std::error::Error>> {
         let actor = Actor {
             r#type: ActorType::Human,
             name: "sasha".to_string(),
@@ -804,9 +830,10 @@ mod tests {
             &contract_hash("$ echo hi\nhi\n"),
             None,
             &actor,
-        )
-        .expect("a first supersede needs no previous");
+        )?;
         assert!(event.data.get("supersedes").is_none());
+
+        Ok(())
     }
 
     #[test]

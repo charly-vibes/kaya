@@ -101,10 +101,10 @@ fn manifest_dir() -> PathBuf {
 }
 
 /// Run the built binary in `workspace`, requiring exit 0 and an ok envelope.
-fn run_kaya(workspace: &Path, args: &[&str]) -> Value {
-    let mut command = AssertCommand::cargo_bin("kaya").expect("kaya binary is built");
+fn run_kaya(workspace: &Path, args: &[&str]) -> Result<Value, Box<dyn std::error::Error>> {
+    let mut command = AssertCommand::cargo_bin("kaya")?;
     command.current_dir(workspace).args(args);
-    let output = command.output().expect("kaya runs");
+    let output = command.output()?;
     assert!(
         output.status.success(),
         "kaya {args:?} exited with {:?}: {}",
@@ -122,7 +122,7 @@ fn run_kaya(workspace: &Path, args: &[&str]) -> Value {
         json!(true),
         "kaya {args:?} returned an error envelope: {envelope}"
     );
-    envelope
+    Ok(envelope)
 }
 
 fn names(envelope: &Value, field: &str) -> Vec<String> {
@@ -175,38 +175,64 @@ fn between<'a>(document: &'a str, begin: &str, end: &str) -> &'a str {
     &document[start..start + end_offset + end.len()]
 }
 
-fn copy_markdown_tree(source: &Path, destination: &Path) {
-    fs::create_dir_all(destination).expect("create artifact directory");
-    for entry in fs::read_dir(source).expect("read artifact directory") {
-        let entry = entry.expect("artifact directory entry");
+fn wai_artifact_files(tree: &Path) -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
+    let mut files: Vec<PathBuf> = Vec::new();
+    for kind in ["designs", "research"] {
+        for entry in fs::read_dir(tree.join(kind))? {
+            let path = entry?.path();
+            if path.is_file() {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+fn strip_block_markers<'a>(
+    block: &'a str,
+    begin: &str,
+    end: &str,
+) -> Result<&'a str, Box<dyn std::error::Error>> {
+    Ok(block
+        .strip_prefix(begin)
+        .and_then(|rest| rest.strip_suffix(end))
+        .ok_or("generated block markers missing")?)
+}
+
+fn copy_markdown_tree(source: &Path, destination: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    fs::create_dir_all(destination)?;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
         let path = entry.path();
         let target = destination.join(entry.file_name());
         if path.is_dir() {
-            copy_markdown_tree(&path, &target);
+            copy_markdown_tree(&path, &target)?;
         } else if path.extension().and_then(|ext| ext.to_str()) == Some("md") {
-            fs::copy(&path, &target).expect("copy markdown artifact");
+            fs::copy(&path, &target)?;
         }
     }
+    Ok(())
 }
 
-fn copy_checked_in(source: &Path, destination: &Path) {
-    let parent = destination.parent().expect("destination has a parent");
-    fs::create_dir_all(parent).expect("create dossier directory");
+fn copy_checked_in(source: &Path, destination: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let parent = destination.parent().ok_or("destination has no parent")?;
+    fs::create_dir_all(parent)?;
     // The checked-in dossier already carries generated blocks from earlier
     // dogfood builds. The acceptance run proves the first-build path, so the
     // copy starts from the authored/foreign bytes only.
-    let text = fs::read_to_string(source).expect("read checked-in dossier document");
-    fs::write(destination, strip_generated_blocks(&text))
-        .expect("write pre-build dossier document");
+    let text = fs::read_to_string(source)?;
+    fs::write(destination, strip_generated_blocks(&text))?;
+    Ok(())
 }
 
 /// Copy the committed model seed into the workspace so the binary imports it.
-fn copy_seed(workspace: &Path, manifest: &Path) -> PathBuf {
+fn copy_seed(workspace: &Path, manifest: &Path) -> Result<PathBuf, Box<dyn std::error::Error>> {
     let seed = workspace.join(SEED);
-    let parent = seed.parent().expect("seed path has a parent");
-    fs::create_dir_all(parent).expect("create seed directory");
-    fs::copy(manifest.join(SEED), &seed).expect("copy committed model seed");
-    seed
+    let parent = seed.parent().ok_or("seed has no parent")?;
+    fs::create_dir_all(parent)?;
+    fs::copy(manifest.join(SEED), &seed)?;
+    Ok(seed)
 }
 
 /// Remove kaya generated blocks, keeping authored and foreign bytes intact.
@@ -235,7 +261,7 @@ fn strip_generated_blocks(document: &str) -> String {
 }
 
 /// One deterministic commit: fixed identity, fixed dates, no user config.
-fn git(workspace: &Path, args: &[&str]) {
+fn git(workspace: &Path, args: &[&str]) -> Result<(), Box<dyn std::error::Error>> {
     let output = Command::new("git")
         .arg("-C")
         .arg(workspace)
@@ -251,18 +277,19 @@ fn git(workspace: &Path, args: &[&str]) {
         .env("GIT_AUTHOR_DATE", "2026-11-16T00:00:00+00:00")
         .env("GIT_COMMITTER_DATE", "2026-11-16T00:00:00+00:00")
         .args(args)
-        .output()
-        .expect("git runs");
+        .output()?;
     assert!(
         output.status.success(),
         "git {args:?} failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
+    Ok(())
 }
 
 #[test]
-fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
-    let workspace = TempDir::new().expect("temp workspace");
+fn mvp1_three_question_dossier_compiles_from_the_repository_record()
+-> Result<(), Box<dyn std::error::Error>> {
+    let workspace = TempDir::new()?;
     let root = workspace.path();
     let manifest = manifest_dir();
 
@@ -279,17 +306,17 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
         copy_markdown_tree(
             &manifest.join(".wai/projects/kaya").join(kind),
             &artifacts.join(kind),
-        );
+        )?;
     }
 
     let index_path = root.join(INDEX);
     let report_path = root.join(REPORT);
-    copy_checked_in(&manifest.join(INDEX), &index_path);
-    copy_checked_in(&manifest.join(CHECKED_IN_REPORT), &report_path);
-    copy_seed(root, &manifest);
+    copy_checked_in(&manifest.join(INDEX), &index_path)?;
+    copy_checked_in(&manifest.join(CHECKED_IN_REPORT), &report_path)?;
+    copy_seed(root, &manifest)?;
 
-    git(root, &["init", "--quiet"]);
-    git(root, &["add", "--all"]);
+    git(root, &["init", "--quiet"])?;
+    git(root, &["add", "--all"])?;
     git(
         root,
         &[
@@ -298,12 +325,12 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
             "--message",
             "seed the kaya acceptance workspace",
         ],
-    );
+    )?;
 
-    let init = run_kaya(root, &["init"]);
+    let init = run_kaya(root, &["init"])?;
     assert_eq!(init["envelope_kind"], json!("init"));
 
-    let model = run_kaya(root, &["import", "model", "--file", SEED]);
+    let model = run_kaya(root, &["import", "model", "--file", SEED])?;
     assert_eq!(model["data"]["source"], json!("model"));
     assert_eq!(
         model["data"]["events"],
@@ -313,14 +340,14 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
     assert_eq!(model["data"]["appended"], json!(SEED_EVENTS));
     assert_eq!(model["data"]["duplicates"], json!(0));
 
-    let wai = run_kaya(root, &["import", "wai"]);
+    let wai = run_kaya(root, &["import", "wai"])?;
     assert_eq!(wai["data"]["source"], json!("wai"));
     assert!(
         wai["data"]["events"].as_u64().unwrap_or(0) > 0,
         "wai import captured at least one artifact: {wai}"
     );
 
-    let imported_git = run_kaya(root, &["import", "git", "--limit", "5"]);
+    let imported_git = run_kaya(root, &["import", "git", "--limit", "5"])?;
     assert_eq!(imported_git["data"]["source"], json!("git"));
     assert!(
         imported_git["data"]["events"].as_u64().unwrap_or(0) > 0,
@@ -328,10 +355,10 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
     );
 
     // Byte baselines: what the checked-in documents contain before kaya runs.
-    let index_before = fs::read(&index_path).expect("copied index exists");
-    let report_before = fs::read(&report_path).expect("copied report exists");
-    let index_source = String::from_utf8(index_before.clone()).expect("index is UTF-8");
-    let report_source = String::from_utf8(report_before.clone()).expect("report is UTF-8");
+    let index_before = fs::read(&index_path)?;
+    let report_before = fs::read(&report_path)?;
+    let index_source = String::from_utf8(index_before.clone())?;
+    let report_source = String::from_utf8(report_before.clone())?;
     let authored_answers = between(&report_source, AUTHORED_BEGIN, AUTHORED_END);
     let foreign_block = between(&index_source, FOREIGN_BEGIN, FOREIGN_END);
     assert!(
@@ -346,7 +373,7 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
         "the checked-in report carries no generated block; the first build appends it"
     );
 
-    let build = run_kaya(root, &["build", "--allow-uncommitted"]);
+    let build = run_kaya(root, &["build", "--allow-uncommitted"])?;
     assert_eq!(build["envelope_kind"], json!("build"));
     let recomputed = names(&build, "recomputed");
     assert!(
@@ -399,12 +426,12 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
     );
 
     // The index: generated block appended after the authored and foreign bytes.
-    let index_after_bytes = fs::read(&index_path).expect("build wrote the index");
+    let index_after_bytes = fs::read(&index_path)?;
     assert!(
         index_after_bytes.starts_with(&index_before),
         "build appends to the index without rewriting authored or foreign bytes"
     );
-    let index_after = String::from_utf8(index_after_bytes.clone()).expect("index is UTF-8");
+    let index_after = String::from_utf8(index_after_bytes.clone())?;
     assert!(index_after.contains(INDEX_BLOCK_BEGIN), "{index_after}");
     assert!(index_after.contains(INDEX_BLOCK_END), "{index_after}");
     let generated_index = between(&index_after, INDEX_BLOCK_BEGIN, INDEX_BLOCK_END);
@@ -458,24 +485,13 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
 
     // The wai adapter walks direct children of each kind directory, and the
     // generated index must name every artifact it captured.
-    let mut wai_artifacts: Vec<PathBuf> = Vec::new();
-    for kind in ["designs", "research"] {
-        let mut captured: Vec<PathBuf> = fs::read_dir(artifacts.join(kind))
-            .expect("copied artifact directory")
-            .map(|entry| entry.expect("artifact entry").path())
-            .filter(|path| path.is_file())
-            .collect();
-        captured.sort();
-        wai_artifacts.extend(captured);
-    }
+    let wai_artifacts = wai_artifact_files(&artifacts)?;
     assert!(
         !wai_artifacts.is_empty(),
         "the wai artifact tree was copied"
     );
     for artifact in &wai_artifacts {
-        let relative = artifact
-            .strip_prefix(root)
-            .expect("artifact path is inside the workspace");
+        let relative = artifact.strip_prefix(root)?;
         let rendered = relative.to_string_lossy().replace('\\', "/");
         assert!(
             generated_index.contains(&rendered),
@@ -485,8 +501,7 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
 
     // The reproduction package: one reference row per committed Source and no
     // Commands section. No handoff artifact exists, so no handoff document.
-    let reproduction_after = fs::read_to_string(root.join(REPRODUCTION_FILE))
-        .expect("build wrote the reproduction package");
+    let reproduction_after = fs::read_to_string(root.join(REPRODUCTION_FILE))?;
     assert!(
         reproduction_after.contains(REPRODUCTION_BLOCK_BEGIN)
             && reproduction_after.contains(REPRODUCTION_BLOCK_END),
@@ -497,10 +512,11 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
         REPRODUCTION_BLOCK_BEGIN,
         REPRODUCTION_BLOCK_END,
     );
-    let reproduction_body = reproduction_block
-        .strip_prefix(REPRODUCTION_BLOCK_BEGIN)
-        .and_then(|rest| rest.strip_suffix(REPRODUCTION_BLOCK_END))
-        .expect("the reproduction block is delimited by its markers");
+    let reproduction_body = strip_block_markers(
+        reproduction_block,
+        REPRODUCTION_BLOCK_BEGIN,
+        REPRODUCTION_BLOCK_END,
+    )?;
     let mut expected_rows = vec!["### Sources"];
     expected_rows.extend(REPRODUCTION_ROWS);
     assert_eq!(
@@ -522,12 +538,12 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
     );
 
     // The report: generated block plus the preserved authored dossier.
-    let report_after_bytes = fs::read(&report_path).expect("build wrote the report");
+    let report_after_bytes = fs::read(&report_path)?;
     assert!(
         report_after_bytes.starts_with(&report_before),
         "build appends to the report without rewriting the authored answers"
     );
-    let report_after = String::from_utf8(report_after_bytes.clone()).expect("report is UTF-8");
+    let report_after = String::from_utf8(report_after_bytes.clone())?;
     assert!(
         report_after.contains(SPECIFICATION_BLOCK_BEGIN),
         "{report_after}"
@@ -593,7 +609,7 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
     }
 
     // A second build must be a no-op on every projection.
-    let rebuild = run_kaya(root, &["build", "--allow-uncommitted"]);
+    let rebuild = run_kaya(root, &["build", "--allow-uncommitted"])?;
     assert!(
         names(&rebuild, "recomputed").is_empty(),
         "second build recomputes nothing: {rebuild}"
@@ -616,18 +632,18 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
         "an omitted kind is never reported unchanged: {rebuild}"
     );
     assert_eq!(
-        fs::read(&index_path).expect("index still exists"),
+        fs::read(&index_path)?,
         index_after_bytes,
         "unchanged index keeps its bytes"
     );
     assert_eq!(
-        fs::read(&report_path).expect("report still exists"),
+        fs::read(&report_path)?,
         report_after_bytes,
         "unchanged report keeps its bytes"
     );
 
     // Status surfaces the pending promotion budget without prompting.
-    let status = run_kaya(root, &["status"]);
+    let status = run_kaya(root, &["status"])?;
     let pending = status["data"]["pending_proposals"]
         .as_u64()
         .unwrap_or_else(|| panic!("status reports pending_proposals: {status}"));
@@ -635,27 +651,29 @@ fn mvp1_three_question_dossier_compiles_from_the_repository_record() {
         pending, 0,
         "no promotion events were seeded, so nothing is pending"
     );
+    Ok(())
 }
 
 #[test]
-fn committed_ledger_builds_without_the_uncommitted_flag() {
-    let workspace = TempDir::new().expect("temp workspace");
+fn committed_ledger_builds_without_the_uncommitted_flag() -> Result<(), Box<dyn std::error::Error>>
+{
+    let workspace = TempDir::new()?;
     let root = workspace.path();
     let manifest = manifest_dir();
 
-    git(root, &["init", "--quiet"]);
-    let init = run_kaya(root, &["init"]);
+    git(root, &["init", "--quiet"])?;
+    let init = run_kaya(root, &["init"])?;
     assert_eq!(init["envelope_kind"], json!("init"));
-    copy_seed(root, &manifest);
+    copy_seed(root, &manifest)?;
 
-    let model = run_kaya(root, &["import", "model", "--file", SEED]);
+    let model = run_kaya(root, &["import", "model", "--file", SEED])?;
     assert_eq!(model["data"]["appended"], json!(SEED_EVENTS));
     assert!(
         root.join(LEDGER).is_file(),
         "the ledger records the imported seed"
     );
 
-    git(root, &["add", LEDGER, SEED]);
+    git(root, &["add", LEDGER, SEED])?;
     git(
         root,
         &[
@@ -664,10 +682,10 @@ fn committed_ledger_builds_without_the_uncommitted_flag() {
             "--message",
             "record the model seed before building",
         ],
-    );
+    )?;
 
     // No flag: the ledger is committed, so git can verify the built bytes.
-    let build = run_kaya(root, &["build"]);
+    let build = run_kaya(root, &["build"])?;
     assert_eq!(build["envelope_kind"], json!("build"));
     let recomputed = names(&build, "recomputed");
     assert!(
@@ -679,7 +697,7 @@ fn committed_ledger_builds_without_the_uncommitted_flag() {
         "committed build compiles the experiment specification: {build}"
     );
 
-    let report = fs::read_to_string(root.join(REPORT)).expect("build wrote the report");
+    let report = fs::read_to_string(root.join(REPORT))?;
     let generated = between(&report, SPECIFICATION_BLOCK_BEGIN, SPECIFICATION_BLOCK_END);
     assert!(
         !report.contains(RECORD_BLOCK_BEGIN) && !report.contains(RECORD_BLOCK_END),
@@ -694,7 +712,7 @@ fn committed_ledger_builds_without_the_uncommitted_flag() {
         "the committed ledger holds no Finding or Decision records, so both understanding kinds are empty and no understanding document is written"
     );
 
-    let index = fs::read_to_string(root.join(INDEX)).expect("build wrote the index");
+    let index = fs::read_to_string(root.join(INDEX))?;
     assert!(index.contains(INDEX_BLOCK_BEGIN), "{index}");
     assert!(index.contains(INDEX_BLOCK_END), "{index}");
     let generated_index = between(&index, INDEX_BLOCK_BEGIN, INDEX_BLOCK_END);
@@ -727,6 +745,7 @@ fn committed_ledger_builds_without_the_uncommitted_flag() {
         has_node_count_line(generated_index),
         "the generated map ends with its `_N nodes from M events._` summary: {generated_index}"
     );
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -755,29 +774,28 @@ struct L46Fixture {
 }
 
 impl L46Fixture {
-    fn new() -> Self {
-        let workspace = TempDir::new().expect("temp workspace");
+    fn new() -> Result<Self, Box<dyn std::error::Error>> {
+        let workspace = TempDir::new()?;
         let root = workspace.path();
         let manifest = manifest_dir();
 
-        git(root, &["init", "--quiet"]);
-        let init = run_kaya(root, &["init"]);
+        git(root, &["init", "--quiet"])?;
+        let init = run_kaya(root, &["init"])?;
         assert_eq!(init["envelope_kind"], json!("init"));
-        copy_seed(root, &manifest);
-        run_kaya(root, &["import", "model", "--file", SEED]);
+        copy_seed(root, &manifest)?;
+        run_kaya(root, &["import", "model", "--file", SEED])?;
 
-        let seed_events = ledger_events(root);
+        let seed_events = ledger_events(root)?;
         let cited = seed_events[0]["id"]
             .as_str()
-            .expect("a seed event id")
+            .ok_or("seed event id is a string")?
             .to_owned();
         let second = seed_events[1]["id"]
             .as_str()
-            .expect("a seed event id")
+            .ok_or("seed event id is a string")?
             .to_owned();
         let index = root.join(INDEX);
-        fs::create_dir_all(index.parent().expect("the index has a parent"))
-            .expect("create research directory");
+        fs::create_dir_all(index.parent().ok_or("index has no parent")?)?;
         fs::write(
             &index,
             format!(
@@ -787,21 +805,20 @@ impl L46Fixture {
                  <!-- kaya:cites {cited} -->\n\
                  <!-- kaya:end authored -->\n"
             ),
-        )
-        .expect("seed the authored research index");
+        )?;
 
-        git(root, &["add", "--all"]);
+        git(root, &["add", "--all"])?;
         git(
             root,
             &["commit", "--quiet", "--message", "seed the workspace"],
-        );
-        run_kaya(root, &["build"]);
+        )?;
+        run_kaya(root, &["build"])?;
 
-        Self {
+        Ok(Self {
             workspace,
             cited,
             second,
-        }
+        })
     }
 
     fn root(&self) -> PathBuf {
@@ -810,21 +827,22 @@ impl L46Fixture {
 }
 
 /// Every ledger event, one JSON value per line.
-fn ledger_events(root: &Path) -> Vec<Value> {
-    let text = fs::read_to_string(root.join(LEDGER)).expect("the ledger is readable");
-    text.lines()
+fn ledger_events(root: &Path) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
+    let text = fs::read_to_string(root.join(LEDGER))?;
+    Ok(text
+        .lines()
         .map(|line| {
             serde_json::from_str(line)
                 .unwrap_or_else(|error| panic!("a ledger line is one JSON event ({error}): {line}"))
         })
-        .collect()
+        .collect())
 }
 
 /// The IR record behind `ir_json`, rebuilt for `dependency_digest`.
 ///
 /// The digest covers only the record's id, cited event ids, and artifact
 /// references, so the untouched kind placeholder never changes the result.
-fn l46_record(ir_json: &Value, id: &str) -> Record {
+fn l46_record(ir_json: &Value, id: &str) -> Result<Record, Box<dyn std::error::Error>> {
     let entry = &ir_json["data"]["records"][id];
     assert!(
         entry.is_object(),
@@ -836,12 +854,12 @@ fn l46_record(ir_json: &Value, id: &str) -> Record {
             .map(|items| {
                 items
                     .iter()
-                    .map(|item| item.as_str().expect("a string id").to_owned())
+                    .filter_map(|item| item.as_str().map(str::to_owned))
                     .collect()
             })
             .unwrap_or_default()
     };
-    Record {
+    Ok(Record {
         id: id.to_owned(),
         kind: RecordKind::AuthoredBlock,
         content_hash: String::new(),
@@ -849,7 +867,7 @@ fn l46_record(ir_json: &Value, id: &str) -> Record {
         cites: strings("cites"),
         artifacts: strings("artifacts"),
         contains: strings("contains"),
-    }
+    })
 }
 
 /// Every object in `value` for which `keep` holds, searched recursively.
@@ -878,7 +896,7 @@ fn objects_where(value: &Value, keep: &dyn Fn(&Value) -> bool) -> Vec<Value> {
 }
 
 /// Record a human `reviewed` disposition for the fixture's authored record.
-fn l46_review_authored(root: &Path) -> Value {
+fn l46_review_authored(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
     run_kaya(
         root,
         &[
@@ -894,13 +912,11 @@ fn l46_review_authored(root: &Path) -> Value {
 /// Run `kaya ir --walk`, requiring exit 0 and an ok envelope; a refusal
 /// panics naming the refusal message.
 #[track_caller]
-fn run_kaya_walk(root: &Path) -> Value {
-    let output = AssertCommand::cargo_bin("kaya")
-        .expect("kaya binary is built")
+fn run_kaya_walk(root: &Path) -> Result<Value, Box<dyn std::error::Error>> {
+    let output = AssertCommand::cargo_bin("kaya")?
         .current_dir(root)
         .args(["ir", "--walk"])
-        .output()
-        .expect("kaya runs");
+        .output()?;
     let envelope: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|error| {
         panic!(
             "kaya ir --walk did not print one JSON envelope ({error}): {}",
@@ -913,20 +929,20 @@ fn run_kaya_walk(root: &Path) -> Value {
         envelope["error"]["message"].as_str().unwrap_or(""),
         String::from_utf8_lossy(&output.stderr)
     );
-    envelope
+    Ok(envelope)
 }
 
 /// A `reviewed` disposition binds the record's evidence digest, and a
 /// `waived` disposition keeps binding rationale and digest as before.
 #[test]
-fn reviewed_disposition_binds_evidence_digest() {
-    let fixture = L46Fixture::new();
+fn reviewed_disposition_binds_evidence_digest() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = L46Fixture::new()?;
     let root = fixture.root();
 
-    let ir = run_kaya(root.as_path(), &["ir"]);
-    let expected = dependency_digest(&l46_record(&ir, L46_AUTHORED_RECORD));
+    let ir = run_kaya(root.as_path(), &["ir"])?;
+    let expected = dependency_digest(&l46_record(&ir, L46_AUTHORED_RECORD)?);
 
-    let review = l46_review_authored(&root);
+    let review = l46_review_authored(&root)?;
     assert_eq!(
         review["data"]["event"]["type"],
         json!("verification.record.reviewed"),
@@ -937,11 +953,11 @@ fn reviewed_disposition_binds_evidence_digest() {
         json!(expected),
         "a reviewed disposition binds the dependency digest of its record: {review}"
     );
-    let ledger = ledger_events(&root);
+    let ledger = ledger_events(&root)?;
     let recorded = ledger
         .iter()
         .find(|event| event["type"] == json!("verification.record.reviewed"))
-        .expect("the ledger records the review");
+        .ok_or("reviewed event recorded")?;
     assert_eq!(
         recorded["data"],
         json!({
@@ -964,8 +980,8 @@ fn reviewed_disposition_binds_evidence_digest() {
             "--actor",
             "bob",
         ],
-    );
-    let waived_digest = dependency_digest(&l46_record(&ir, L46_GENERATED_RECORD));
+    )?;
+    let waived_digest = dependency_digest(&l46_record(&ir, L46_GENERATED_RECORD)?);
     assert_eq!(
         waiver["data"]["event"]["data"],
         json!({
@@ -976,20 +992,22 @@ fn reviewed_disposition_binds_evidence_digest() {
         }),
         "the waiver still binds its rationale and dependency digest: {waiver}"
     );
+    Ok(())
 }
 
 /// A re-review of a record whose only prior review predates the digest
 /// binding (a legacy event without `data.digest`) must dedup against it —
 /// `appended: false` — instead of appending a second event.
 #[test]
-fn reviewed_reimport_dedups_against_legacy_digestless_event() {
-    let fixture = L46Fixture::new();
+fn reviewed_reimport_dedups_against_legacy_digestless_event()
+-> Result<(), Box<dyn std::error::Error>> {
+    let fixture = L46Fixture::new()?;
     let root = fixture.root();
 
     // Legacy-only state: a reviewed event with the pre-l46 data shape
     // (record + disposition, no digest), reshaped from a valid seed event so
     // the envelope stays codec-clean.
-    let seed = &ledger_events(&root)[0];
+    let seed = &ledger_events(&root)?[0];
     let mut legacy = seed.clone();
     legacy["type"] = json!("verification.record.reviewed");
     legacy["id"] = json!("01JLEGACYREVIEWTEST0000000000");
@@ -999,41 +1017,44 @@ fn reviewed_reimport_dedups_against_legacy_digestless_event() {
         "disposition": "reviewed",
     });
     let ledger_path = root.join(LEDGER);
-    let mut text = fs::read_to_string(&ledger_path).expect("the ledger is readable");
+    let mut text = fs::read_to_string(&ledger_path)?;
     text.push_str(&format!("{legacy}\n"));
-    fs::write(&ledger_path, text).expect("append the legacy review");
+    fs::write(&ledger_path, text)?;
 
-    let again = l46_review_authored(&root);
+    let again = l46_review_authored(&root)?;
     assert_eq!(
         again["data"]["appended"],
         json!(false),
         "an identical review dedups against a legacy digest-less review: {again}"
     );
+    Ok(())
 }
 
 /// `kaya ir --walk` resolves provenance and the human trail; staleness
 /// shows the moment the record's backing input changes without a re-review.
 #[test]
-fn ir_walk_resolves_provenance_and_trail() {
-    let fixture = L46Fixture::new();
+fn ir_walk_resolves_provenance_and_trail() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = L46Fixture::new()?;
     let root = fixture.root();
 
-    l46_review_authored(&root);
-    let ir = run_kaya(root.as_path(), &["ir"]);
-    let reviewed_digest = dependency_digest(&l46_record(&ir, L46_AUTHORED_RECORD));
+    l46_review_authored(&root)?;
+    let ir = run_kaya(root.as_path(), &["ir"])?;
+    let reviewed_digest = dependency_digest(&l46_record(&ir, L46_AUTHORED_RECORD)?);
     let provenance_id = ir["data"]["records"][L46_GENERATED_RECORD]["provenance"][0]
         .as_str()
-        .expect("the research map cites at least one backing event id")
+        .ok_or("provenance id is a string")?
         .to_owned();
-    let backing = ledger_events(&root)
+    let backing = ledger_events(&root)?
         .into_iter()
         .find(|event| event["subject"]["id"] == json!(provenance_id))
-        .expect("the provenance node id names a ledger subject");
-    let backing_type = backing["type"].as_str().expect("an event type");
-    let backing_actor = backing["actor"]["name"].as_str().expect("an actor name");
+        .ok_or("backing event present")?;
+    let backing_type = backing["type"].as_str().ok_or("backing type is a string")?;
+    let backing_actor = backing["actor"]["name"]
+        .as_str()
+        .ok_or("backing actor is a string")?;
 
-    let walk = run_kaya_walk(&root);
-    let rendered = serde_json::to_string(&walk["data"]).expect("the walk serializes");
+    let walk = run_kaya_walk(&root)?;
+    let rendered = serde_json::to_string(&walk["data"])?;
 
     // The walk carries the block body a human checks.
     assert!(
@@ -1073,12 +1094,12 @@ fn ir_walk_resolves_provenance_and_trail() {
     // Change the record's backing input without a re-review: the same trail
     // entry now reports stale.
     let index = root.join(INDEX);
-    let before = fs::read_to_string(&index).expect("the built index exists");
+    let before = fs::read_to_string(&index)?;
     let after = before.replace(&fixture.cited, &fixture.second);
     assert_ne!(after, before, "the fixture citation changes");
-    fs::write(&index, after).expect("rewrite the citation");
+    fs::write(&index, after)?;
 
-    let stale_walk = run_kaya_walk(&root);
+    let stale_walk = run_kaya_walk(&root)?;
     let stale_trail = objects_where(&stale_walk["data"], &|value: &Value| {
         value["disposition"] == json!("reviewed")
             && value["actor"] == json!("alice")
@@ -1089,18 +1110,19 @@ fn ir_walk_resolves_provenance_and_trail() {
         !stale_trail.is_empty(),
         "the walk reports the reviewed trail stale after the backing input changed: {stale_walk}"
     );
+    Ok(())
 }
 
 /// Guard: plain `kaya ir` keeps its shape and never carries walk-only
 /// trail or freshness fields.
 #[test]
-fn ir_plain_output_unchanged() {
-    let fixture = L46Fixture::new();
+fn ir_plain_output_unchanged() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = L46Fixture::new()?;
     let root = fixture.root();
 
-    l46_review_authored(&root);
-    let plain = run_kaya(root.as_path(), &["ir"]);
-    let rendered = serde_json::to_string(&plain["data"]).expect("the IR serializes");
+    l46_review_authored(&root)?;
+    let plain = run_kaya(root.as_path(), &["ir"])?;
+    let rendered = serde_json::to_string(&plain["data"])?;
 
     assert!(
         plain["data"]["records"].is_object(),
@@ -1118,14 +1140,15 @@ fn ir_plain_output_unchanged() {
         !rendered.contains("\"trail\""),
         "plain ir carries no trail key: {rendered}"
     );
+    Ok(())
 }
 
 /// An acknowledgement names the document and carries the block in its data,
 /// so `kaya ir --walk` still finds it for the record it covers: the trail
 /// entry carries no digest and no freshness verdict.
 #[test]
-fn ir_walk_includes_acknowledged_blocks() {
-    let fixture = L46Fixture::new();
+fn ir_walk_includes_acknowledged_blocks() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = L46Fixture::new()?;
     let root = fixture.root();
 
     let acknowledged = run_kaya(
@@ -1140,14 +1163,14 @@ fn ir_walk_includes_acknowledged_blocks() {
             "--actor",
             "carol",
         ],
-    );
+    )?;
     assert_eq!(
         acknowledged["data"]["appended"],
         json!(true),
         "the acknowledgment appends its event: {acknowledged}"
     );
 
-    let walk = run_kaya_walk(&root);
+    let walk = run_kaya_walk(&root)?;
     let authored = objects_where(&walk["data"], &|value: &Value| {
         value["id"] == json!(L46_AUTHORED_RECORD)
     });
@@ -1166,4 +1189,5 @@ fn ir_walk_includes_acknowledged_blocks() {
         }]),
         "the acknowledged block's trail carries the acknowledgement entry: {walk}"
     );
+    Ok(())
 }

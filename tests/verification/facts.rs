@@ -6,11 +6,11 @@ use crate::common::*;
 use crate::facts_fixture::*;
 
 #[test]
-fn check_facts_reported() {
-    let fixture = Fixture::new();
+fn check_facts_reported() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
     let root = fixture.root();
 
-    let output = fixture.output(&["check"]);
+    let output = fixture.output(&["check"])?;
 
     assert_eq!(
         exit_code(&output),
@@ -24,7 +24,7 @@ fn check_facts_reported() {
 
     // The report is a second reader of the record, not a second parser: its
     // count and digest describe exactly the verified ledger bytes.
-    assert_facts_match_ledger(facts, root, &envelope);
+    assert_facts_match_ledger(facts, root, &envelope)?;
 
     // The seed records no capture observation, so there is no frontier yet,
     // and every event is a model event.
@@ -33,7 +33,7 @@ fn check_facts_reported() {
         Value::Null,
         "a record without capture events reports a null frontier: {envelope}"
     );
-    let events = ledger_events(root);
+    let events = ledger_events(root)?;
     let counts = source_counts(facts);
     assert_eq!(
         counts["model"],
@@ -73,35 +73,34 @@ fn check_facts_reported() {
         omitted.contains(&"understanding.decision-record".to_owned()),
         "the seed holds no decision, so that kind is omitted for no-records: {envelope}"
     );
+    Ok(())
 }
 
 #[test]
-fn check_capture_frontier_survives_rewrite() {
-    let fixture = Fixture::new();
+fn check_capture_frontier_survives_rewrite() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
     let root = fixture.root();
-    let captured = head_sha(root);
+    let captured = head_sha(root)?;
 
     // Record the frontier, then rewrite that very commit: the observation is
     // a fact about the record, not a promise that git still reaches the sha.
-    run_ok(root, &["import", "git", "--limit", "1"]);
-    run_ok(root, &["build"]);
-    run_ok(root, &["publish"]);
-    git(root, &["add", "--all"]);
-    git(root, &["commit", "--amend", "--no-edit"]);
-
-    let rewritten = head_sha(root);
+    run_ok(root, &["import", "git", "--limit", "1"])?;
+    run_ok(root, &["build"])?;
+    run_ok(root, &["publish"])?;
+    git(root, &["add", "--all"])?;
+    git(root, &["commit", "--amend", "--no-edit"])?;
+    let rewritten = head_sha(root)?;
     assert_ne!(
         rewritten, captured,
         "the amend rewrites the captured commit into a new sha"
     );
-    let reachable = String::from_utf8(git_stdout(root, &["rev-list", "--all"]))
-        .expect("the reachable shas are UTF-8");
+    let reachable = String::from_utf8(git_stdout(root, &["rev-list", "--all"])?)?;
     assert!(
         !reachable.split_whitespace().any(|sha| sha == captured),
         "the recorded sha is no longer reachable from any ref: {reachable}"
     );
 
-    let output = fixture.output(&["check"]);
+    let output = fixture.output(&["check"])?;
 
     assert_eq!(
         exit_code(&output),
@@ -117,16 +116,16 @@ fn check_capture_frontier_survives_rewrite() {
         json!(captured),
         "the frontier is reported as recorded even though the commit is unreachable: {envelope}"
     );
+    Ok(())
 }
 
 #[test]
-fn check_sources_and_kinds_canonical() {
-    let fixture = Fixture::new();
+fn check_sources_and_kinds_canonical() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new()?;
     let root = fixture.root();
 
-    record_with_two_sources(root, "3");
-
-    let output = fixture.output(&["check"]);
+    record_with_two_sources(root, "3")?;
+    let output = fixture.output(&["check"])?;
 
     assert_eq!(
         exit_code(&output),
@@ -181,4 +180,5 @@ fn check_sources_and_kinds_canonical() {
         omitted.contains(&"understanding.decision-record".to_owned()),
         "the seed holds no decision, so that kind is omitted for no-records: {envelope}"
     );
+    Ok(())
 }

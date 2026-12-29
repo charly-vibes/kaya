@@ -13,106 +13,119 @@ use kaya::projection::report::{
 };
 use kaya::promotion::{Assertion, PromotionState, Status};
 
-fn node(builder: &mut GraphBuilder, id: &str, entity: EntityType) {
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+fn node(
+    builder: &mut GraphBuilder,
+    id: &str,
+    entity: EntityType,
+) -> Result<(), Box<dyn std::error::Error>> {
     builder
         .entity(id, entity, serde_json::json!({}))
-        .expect("node id is namespace-qualified");
+        .map_err(|error| format!("node id is namespace-qualified: {error}"))?;
+    Ok(())
 }
 
-fn edge(builder: &mut GraphBuilder, relationship: Relationship, from: &str, to: &str) {
+fn edge(
+    builder: &mut GraphBuilder,
+    relationship: Relationship,
+    from: &str,
+    to: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
     builder
         .relationship(relationship, from, to)
-        .expect("relationship direction follows the grammar");
+        .map_err(|error| format!("relationship direction follows the grammar: {error}"))?;
+    Ok(())
 }
 
-fn graph() -> Graph {
+fn graph() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, "p/Experiment/exp1", EntityType::Experiment);
-    node(&mut builder, "p/Question/q1", EntityType::Question);
-    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis);
-    node(&mut builder, "p/Run/r1", EntityType::Run);
-    node(&mut builder, "p/Run/r2", EntityType::Run);
-    node(&mut builder, "p/Observation/o1", EntityType::Observation);
-    node(&mut builder, "p/Observation/o2", EntityType::Observation);
-    node(&mut builder, "p/Finding/f1", EntityType::Finding);
-    node(&mut builder, "p/Finding/f2", EntityType::Finding);
+    node(&mut builder, "p/Experiment/exp1", EntityType::Experiment)?;
+    node(&mut builder, "p/Question/q1", EntityType::Question)?;
+    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis)?;
+    node(&mut builder, "p/Run/r1", EntityType::Run)?;
+    node(&mut builder, "p/Run/r2", EntityType::Run)?;
+    node(&mut builder, "p/Observation/o1", EntityType::Observation)?;
+    node(&mut builder, "p/Observation/o2", EntityType::Observation)?;
+    node(&mut builder, "p/Finding/f1", EntityType::Finding)?;
+    node(&mut builder, "p/Finding/f2", EntityType::Finding)?;
 
     edge(
         &mut builder,
         Relationship::Investigates,
         "p/Question/q1",
         "p/Experiment/exp1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Predicts,
         "p/Hypothesis/h1",
         "p/Experiment/exp1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Executes,
         "p/Run/r2",
         "p/Experiment/exp1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Executes,
         "p/Run/r1",
         "p/Experiment/exp1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Observes,
         "p/Observation/o2",
         "p/Run/r2",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Observes,
         "p/Observation/o1",
         "p/Run/r1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Derives,
         "p/Finding/f2",
         "p/Observation/o2",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Derives,
         "p/Finding/f1",
         "p/Observation/o1",
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build()?)
 }
 
-fn graph_with_extra_run() -> Graph {
+fn graph_with_extra_run() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, "p/Experiment/exp1", EntityType::Experiment);
-    node(&mut builder, "p/Run/r1", EntityType::Run);
-    node(&mut builder, "p/Run/r2", EntityType::Run);
-    node(&mut builder, "p/Run/r3", EntityType::Run);
+    node(&mut builder, "p/Experiment/exp1", EntityType::Experiment)?;
+    node(&mut builder, "p/Run/r1", EntityType::Run)?;
+    node(&mut builder, "p/Run/r2", EntityType::Run)?;
+    node(&mut builder, "p/Run/r3", EntityType::Run)?;
     edge(
         &mut builder,
         Relationship::Executes,
         "p/Run/r1",
         "p/Experiment/exp1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Executes,
         "p/Run/r2",
         "p/Experiment/exp1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Executes,
         "p/Run/r3",
         "p/Experiment/exp1",
-    );
-    builder.build().expect("graph is valid")
+    )?;
+    Ok(builder.build()?)
 }
 
 fn assertion(id: &str, text: &str, status: Status, machine: bool) -> Assertion {
@@ -149,8 +162,8 @@ fn report_path(dir: &TempDir) -> std::path::PathBuf {
     dir.path().join("report.md")
 }
 
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).expect("report file exists")
+fn read(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    Ok(fs::read_to_string(path)?)
 }
 
 const EXPERIMENT: &str = "p/Experiment/exp1";
@@ -191,49 +204,49 @@ fn both_blocks(built: &Built) -> &kaya::projection::Summary {
 }
 
 /// One experiment that declares intent and has no observed records.
-fn intent_only_graph() -> Graph {
+fn intent_only_graph() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, EXPERIMENT, EntityType::Experiment);
-    node(&mut builder, "p/Question/q1", EntityType::Question);
-    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis);
+    node(&mut builder, EXPERIMENT, EntityType::Experiment)?;
+    node(&mut builder, "p/Question/q1", EntityType::Question)?;
+    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis)?;
     edge(
         &mut builder,
         Relationship::Investigates,
         "p/Question/q1",
         EXPERIMENT,
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Predicts,
         "p/Hypothesis/h1",
         EXPERIMENT,
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build()?)
 }
 
 /// One experiment with a single executed run and no declared intent.
-fn record_only_graph() -> Graph {
+fn record_only_graph() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, EXPERIMENT, EntityType::Experiment);
-    node(&mut builder, "p/Run/r1", EntityType::Run);
-    edge(&mut builder, Relationship::Executes, "p/Run/r1", EXPERIMENT);
-    builder.build().expect("graph is acyclic and complete")
+    node(&mut builder, EXPERIMENT, EntityType::Experiment)?;
+    node(&mut builder, "p/Run/r1", EntityType::Run)?;
+    edge(&mut builder, Relationship::Executes, "p/Run/r1", EXPERIMENT)?;
+    Ok(builder.build()?)
 }
 
 /// The record-only experiment plus a predicted hypothesis.
-fn record_and_hypothesis_graph() -> Graph {
+fn record_and_hypothesis_graph() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, EXPERIMENT, EntityType::Experiment);
-    node(&mut builder, "p/Run/r1", EntityType::Run);
-    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis);
-    edge(&mut builder, Relationship::Executes, "p/Run/r1", EXPERIMENT);
+    node(&mut builder, EXPERIMENT, EntityType::Experiment)?;
+    node(&mut builder, "p/Run/r1", EntityType::Run)?;
+    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis)?;
+    edge(&mut builder, Relationship::Executes, "p/Run/r1", EXPERIMENT)?;
     edge(
         &mut builder,
         Relationship::Predicts,
         "p/Hypothesis/h1",
         EXPERIMENT,
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build()?)
 }
 
 const AUTHORED_DOC: &str = "\
@@ -254,19 +267,19 @@ Tail prose.
 ";
 
 #[test]
-fn authored_bytes_and_foreign_blocks_survive_rebuild() {
-    let dir = TempDir::new().expect("temp dir");
+fn authored_bytes_and_foreign_blocks_survive_rebuild() -> TestResult {
+    let dir = TempDir::new()?;
     let path = report_path(&dir);
-    fs::write(&path, AUTHORED_DOC).expect("seed report");
+    fs::write(&path, AUTHORED_DOC)?;
 
-    let built = build(&graph(), EXPERIMENT, &path, &promotion()).expect("report builds");
+    let built = build(&graph()?, EXPERIMENT, &path, &promotion())?;
     assert_eq!(
         sorted(built.summary.recomputed.clone()),
         sorted(vec![name(SPECIFICATION_BLOCK), name(RECORD_BLOCK)])
     );
     assert!(built.omitted.is_empty(), "both kinds rendered");
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert!(
         after.contains(AUTHORED_DOC),
         "authored and foreign bytes survive"
@@ -279,64 +292,66 @@ fn authored_bytes_and_foreign_blocks_survive_rebuild() {
     assert!(specification.contains("- p/Hypothesis/h1"));
     assert!(record.contains("## Runs"));
     assert!(
-        record.find("- p/Run/r1").expect("r1 rendered")
-            < record.find("- p/Run/r2").expect("r2 rendered"),
+        record.find("- p/Run/r1").ok_or("r1 not rendered")?
+            < record.find("- p/Run/r2").ok_or("r2 not rendered")?,
         "runs are sorted"
     );
     assert!(
         after
             .find(SPECIFICATION_BLOCK)
-            .expect("specification block")
-            < after.find(RECORD_BLOCK).expect("record block"),
+            .ok_or("specification block missing")?
+            < after.find(RECORD_BLOCK).ok_or("record block missing")?,
         "blocks are written in kind order"
     );
+    Ok(())
 }
 
 #[test]
-fn generated_sections_are_deterministic() {
-    let left = TempDir::new().expect("temp dir");
-    let right = TempDir::new().expect("temp dir");
+fn generated_sections_are_deterministic() -> TestResult {
+    let left = TempDir::new()?;
+    let right = TempDir::new()?;
     let left_path = report_path(&left);
     let right_path = report_path(&right);
 
-    let left_built = build(&graph(), EXPERIMENT, &left_path, &promotion()).expect("first build");
+    let left_built = build(&graph()?, EXPERIMENT, &left_path, &promotion())?;
     let left_summary = both_blocks(&left_built);
-    let right_built = build(&graph(), EXPERIMENT, &right_path, &promotion()).expect("second build");
+    let right_built = build(&graph()?, EXPERIMENT, &right_path, &promotion())?;
     let right_summary = both_blocks(&right_built);
 
-    assert_eq!(read(&left_path), read(&right_path));
+    assert_eq!(read(&left_path)?, read(&right_path)?);
     assert_eq!(left_summary.sources, right_summary.sources);
     assert_eq!(left_summary.recomputed, right_summary.recomputed);
+    Ok(())
 }
 
 #[test]
-fn second_build_with_unchanged_inputs_keeps_bytes() {
-    let dir = TempDir::new().expect("temp dir");
+fn second_build_with_unchanged_inputs_keeps_bytes() -> TestResult {
+    let dir = TempDir::new()?;
     let path = report_path(&dir);
 
-    build(&graph(), EXPERIMENT, &path, &promotion()).expect("first build");
-    let before = read(&path);
+    build(&graph()?, EXPERIMENT, &path, &promotion())?;
+    let before = read(&path)?;
 
-    let second = build(&graph(), EXPERIMENT, &path, &promotion()).expect("second build");
+    let second = build(&graph()?, EXPERIMENT, &path, &promotion())?;
     let summary = both_blocks(&second);
     assert_eq!(
         sorted(summary.unchanged.clone()),
         sorted(vec![name(SPECIFICATION_BLOCK), name(RECORD_BLOCK)])
     );
     assert!(summary.recomputed.is_empty());
-    assert_eq!(read(&path), before, "unchanged body means no rewrite");
+    assert_eq!(read(&path)?, before, "unchanged body means no rewrite");
+    Ok(())
 }
 
 #[test]
-fn changed_graph_recomputes_the_report() {
-    let dir = TempDir::new().expect("temp dir");
+fn changed_graph_recomputes_the_report() -> TestResult {
+    let dir = TempDir::new()?;
     let path = report_path(&dir);
 
-    build(&graph(), EXPERIMENT, &path, &promotion()).expect("first build");
-    assert!(!read(&path).contains("p/Run/r3"));
+    build(&graph()?, EXPERIMENT, &path, &promotion())?;
+    assert!(!read(&path)?.contains("p/Run/r3"));
 
-    let rebuilt = build(&graph_with_extra_run(), EXPERIMENT, &path, &promotion())
-        .expect("rebuild after a run lands");
+    let rebuilt = build(&graph_with_extra_run()?, EXPERIMENT, &path, &promotion())?;
     // The new graph declares no intent, so the specification block becomes
     // empty and is removed; removing an obsolete block counts as recomputed.
     assert_eq!(
@@ -350,7 +365,7 @@ fn changed_graph_recomputes_the_report() {
         rebuilt.summary.unchanged
     );
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert!(after.contains("p/Run/r3"));
     assert!(
         !after.contains(SPECIFICATION_BLOCK),
@@ -360,19 +375,20 @@ fn changed_graph_recomputes_the_report() {
         !after.contains("p/Question/q1"),
         "removed intent rows leave no residue: {after}"
     );
+    Ok(())
 }
 
 #[test]
-fn source_map_names_every_rendered_fact() {
-    let dir = TempDir::new().expect("temp dir");
+fn source_map_names_every_rendered_fact() -> TestResult {
+    let dir = TempDir::new()?;
     let path = report_path(&dir);
 
-    let built = build(&graph(), EXPERIMENT, &path, &promotion()).expect("report builds");
+    let built = build(&graph()?, EXPERIMENT, &path, &promotion())?;
     let sources = &built.summary.sources;
 
     let specification = sources
         .get(&name(SPECIFICATION_BLOCK))
-        .expect("the specification block has a source map");
+        .ok_or("the specification block has no source map")?;
     assert_eq!(
         sorted(specification.to_vec()),
         vec!["p/Hypothesis/h1".to_string(), "p/Question/q1".to_string()],
@@ -381,7 +397,7 @@ fn source_map_names_every_rendered_fact() {
 
     let record = sources
         .get(&name(RECORD_BLOCK))
-        .expect("the record block has a source map");
+        .ok_or("the record block has no source map")?;
     for id in [
         "p/Run/r1",
         "p/Run/r2",
@@ -412,15 +428,16 @@ fn source_map_names_every_rendered_fact() {
         &sorted(record.to_vec()),
         "source ids are deterministic"
     );
+    Ok(())
 }
 
 #[test]
-fn interpretations_show_status_and_machine_flag() {
-    let dir = TempDir::new().expect("temp dir");
+fn interpretations_show_status_and_machine_flag() -> TestResult {
+    let dir = TempDir::new()?;
     let path = report_path(&dir);
 
-    build(&graph(), EXPERIMENT, &path, &promotion()).expect("report builds");
-    let after = read(&path);
+    build(&graph()?, EXPERIMENT, &path, &promotion())?;
+    let after = read(&path)?;
     let record = block(&after, RECORD_BLOCK);
 
     assert!(record.contains("## Interpretations"));
@@ -433,15 +450,16 @@ fn interpretations_show_status_and_machine_flag() {
         !block(&after, SPECIFICATION_BLOCK).contains("## Interpretations"),
         "interpretations are observed records, never intent"
     );
+    Ok(())
 }
 
 #[test]
-fn intent_rows_land_in_the_specification_block_and_records_in_the_record_block() {
-    let dir = TempDir::new().expect("temp dir");
+fn intent_rows_land_in_the_specification_block_and_records_in_the_record_block() -> TestResult {
+    let dir = TempDir::new()?;
     let path = report_path(&dir);
 
-    build(&graph(), EXPERIMENT, &path, &promotion()).expect("report builds");
-    let after = read(&path);
+    build(&graph()?, EXPERIMENT, &path, &promotion())?;
+    let after = read(&path)?;
     let specification = block(&after, SPECIFICATION_BLOCK);
     let record = block(&after, RECORD_BLOCK);
 
@@ -515,18 +533,18 @@ fn intent_rows_land_in_the_specification_block_and_records_in_the_record_block()
             "the document holds one {block_name} block"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn record_kind_without_runs_is_omitted_and_reported() {
-    let dir = TempDir::new().expect("temp dir");
+fn record_kind_without_runs_is_omitted_and_reported() -> TestResult {
+    let dir = TempDir::new()?;
     let path = report_path(&dir);
     let no_promotion = PromotionState {
         assertions: Vec::new(),
     };
 
-    let built = build(&intent_only_graph(), EXPERIMENT, &path, &no_promotion)
-        .expect("a specification without runs still builds");
+    let built = build(&intent_only_graph()?, EXPERIMENT, &path, &no_promotion)?;
     assert_eq!(
         built.omitted,
         vec![Omitted {
@@ -547,7 +565,7 @@ fn record_kind_without_runs_is_omitted_and_reported() {
         built.summary.sources
     );
 
-    let after = read(&path);
+    let after = read(&path)?;
     assert!(after.contains("## Question") && after.contains("## Hypothesis"));
     assert!(
         !after.contains(RECORD_BLOCK),
@@ -568,11 +586,12 @@ fn record_kind_without_runs_is_omitted_and_reported() {
         !after.contains("- _(none)_"),
         "an empty kind leaves no placeholder row: {after}"
     );
+    Ok(())
 }
 
 #[test]
-fn legacy_block_name_is_refused_rather_than_rewritten() {
-    let dir = TempDir::new().expect("temp dir");
+fn legacy_block_name_is_refused_rather_than_rewritten() -> TestResult {
+    let dir = TempDir::new()?;
     let path = report_path(&dir);
     let doc = "\
 # Notes
@@ -583,9 +602,9 @@ fn legacy_block_name_is_refused_rather_than_rewritten() {
 - p/Run/r1
 <!-- kaya:end generated:experiment-report -->
 ";
-    fs::write(&path, doc).expect("seed legacy report");
+    fs::write(&path, doc)?;
 
-    let error = build(&graph(), EXPERIMENT, &path, &promotion())
+    let error = build(&graph()?, EXPERIMENT, &path, &promotion())
         .expect_err("a block name outside the vocabulary is refused");
     assert_eq!(
         error.label, LABEL_LEGACY_BLOCK,
@@ -596,11 +615,12 @@ fn legacy_block_name_is_refused_rather_than_rewritten() {
         "the refusal names the block: {}",
         error.message
     );
-    assert_eq!(read(&path), doc, "a refused build writes nothing");
+    assert_eq!(read(&path)?, doc, "a refused build writes nothing");
+    Ok(())
 }
 
 #[test]
-fn stale_authored_names_block_and_evidence_without_touching_bytes() {
+fn stale_authored_names_block_and_evidence_without_touching_bytes() -> TestResult {
     let doc = "\
 # Notes
 
@@ -628,10 +648,11 @@ Second block rests on evidence.
         vec!["ev-2".to_string(), "ev-9".to_string()]
     );
     assert_eq!(doc, original, "stale detection never modifies bytes");
+    Ok(())
 }
 
 #[test]
-fn acknowledged_evidence_is_not_stale() {
+fn acknowledged_evidence_is_not_stale() -> TestResult {
     let doc = "\
 <!-- kaya:authored -->
 Evidence reviewed.
@@ -645,10 +666,11 @@ Evidence reviewed.
         vec!["ev-2".to_string(), "ev-9".to_string()],
     );
     assert!(stale_authored(doc, &changed, &acknowledged).is_empty());
+    Ok(())
 }
 
 #[test]
-fn partial_acknowledgment_still_flags_the_block() {
+fn partial_acknowledgment_still_flags_the_block() -> TestResult {
     let doc = "\
 <!-- kaya:authored -->
 Evidence reviewed.
@@ -665,10 +687,11 @@ Evidence reviewed.
         stale[0].evidence,
         vec!["ev-2".to_string(), "ev-9".to_string()]
     );
+    Ok(())
 }
 
 #[test]
-fn generated_block_citations_are_not_authored() {
+fn generated_block_citations_are_not_authored() -> TestResult {
     let doc = "\
 <!-- kaya:begin generated:experiment-report -->
 ## Runs
@@ -679,19 +702,19 @@ fn generated_block_citations_are_not_authored() {
 ";
     let stale = stale_authored(doc, &["ev-2".to_string()], &BTreeMap::new());
     assert!(stale.is_empty(), "only authored blocks are flagged");
+    Ok(())
 }
 
 #[test]
-fn block_order_is_specification_then_record_regardless_of_build_history() {
-    let dir = TempDir::new().expect("temp dir");
+fn block_order_is_specification_then_record_regardless_of_build_history() -> TestResult {
+    let dir = TempDir::new()?;
     let path = report_path(&dir);
     let no_promotion = PromotionState {
         assertions: Vec::new(),
     };
 
-    let record_only = record_only_graph();
-    let first =
-        build(&record_only, EXPERIMENT, &path, &no_promotion).expect("a record-only report builds");
+    let record_only = record_only_graph()?;
+    let first = build(&record_only, EXPERIMENT, &path, &no_promotion)?;
     assert_eq!(
         first.omitted,
         vec![Omitted {
@@ -702,16 +725,15 @@ fn block_order_is_specification_then_record_regardless_of_build_history() {
         "the fresh report has no specification block yet"
     );
     assert!(
-        !read(&path).contains(SPECIFICATION_BLOCK),
+        !read(&path)?.contains(SPECIFICATION_BLOCK),
         "the record-only report writes only the record block: {}",
-        read(&path)
+        read(&path)?
     );
 
-    let with_hypothesis = record_and_hypothesis_graph();
-    build(&with_hypothesis, EXPERIMENT, &path, &no_promotion)
-        .expect("rebuild adds the specification block");
+    let with_hypothesis = record_and_hypothesis_graph()?;
+    build(&with_hypothesis, EXPERIMENT, &path, &no_promotion)?;
 
-    let after = read(&path);
+    let after = read(&path)?;
     let specification_begin = format!("<!-- kaya:begin generated:{SPECIFICATION_BLOCK} -->");
     let record_begin = format!("<!-- kaya:begin generated:{RECORD_BLOCK} -->");
     let specification_at = after
@@ -735,8 +757,7 @@ fn block_order_is_specification_then_record_regardless_of_build_history() {
         "the record block appears once"
     );
 
-    let third = build(&with_hypothesis, EXPERIMENT, &path, &no_promotion)
-        .expect("a third identical build succeeds");
+    let third = build(&with_hypothesis, EXPERIMENT, &path, &no_promotion)?;
     assert_eq!(
         sorted(third.summary.unchanged.clone()),
         sorted(vec![name(SPECIFICATION_BLOCK), name(RECORD_BLOCK)]),
@@ -748,5 +769,6 @@ fn block_order_is_specification_then_record_regardless_of_build_history() {
         "nothing left to recompute: {:?}",
         third.summary.recomputed
     );
-    assert_eq!(read(&path), after, "unchanged body means no rewrite");
+    assert_eq!(read(&path)?, after, "unchanged body means no rewrite");
+    Ok(())
 }

@@ -37,65 +37,73 @@ fn source(id: &str, reference: &str) -> SourceRef {
 }
 
 /// Add one namespace-qualified node carrying `attributes`.
-fn node(builder: &mut GraphBuilder, id: &str, entity: EntityType, attributes: Value) {
-    builder
-        .entity(id, entity, attributes)
-        .expect("node id is namespace-qualified");
+fn node(
+    builder: &mut GraphBuilder,
+    id: &str,
+    entity: EntityType,
+    attributes: Value,
+) -> Result<(), Box<dyn std::error::Error>> {
+    builder.entity(id, entity, attributes)?;
+    Ok(())
 }
 
 /// A graph with one node, for the refusal and blank-attribute cases.
-fn graph_with(id: &str, entity: EntityType, attributes: Value) -> Graph {
+fn graph_with(
+    id: &str,
+    entity: EntityType,
+    attributes: Value,
+) -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, id, entity, attributes);
-    builder.build().expect("a one-node graph builds")
+    node(&mut builder, id, entity, attributes)?;
+    Ok(builder.build()?)
 }
 
 /// A graph holding every reference-bearing node shape.
-fn reference_graph() -> Graph {
+fn reference_graph() -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     node(
         &mut builder,
         "alpha/Source/one",
         EntityType::Source,
         json!({ "path": "src/main.rs", "commit": "9f2c1a" }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Source/no-commit",
         EntityType::Source,
         json!({ "path": "docs/x.md" }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Run/two",
         EntityType::Run,
         json!({ "commands": ["a", "b"] }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Run/both",
         EntityType::Run,
         json!({ "command": "cargo test", "commands": ["cargo test", "cargo build"] }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Artifact/handoff",
         EntityType::Artifact,
         json!({ "kind": "handoffs", "path": ".wai/projects/kaya/handoffs/1.md" }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Artifact/design",
         EntityType::Artifact,
         json!({ "kind": "designs", "path": ".wai/projects/kaya/designs/1.md" }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Artifact/no-path",
         EntityType::Artifact,
         json!({ "kind": "handoffs" }),
-    );
-    builder.build().expect("the reference graph builds")
+    )?;
+    Ok(builder.build()?)
 }
 
 /// The directory the reuse documents are projected under.
@@ -117,19 +125,17 @@ fn read(path: &Path) -> String {
 }
 
 /// The sorted file names directly under `out`.
-fn file_names(out: &Path) -> Vec<String> {
-    let mut names: Vec<String> = fs::read_dir(out)
-        .unwrap_or_else(|error| panic!("{} is readable: {error}", out.display()))
-        .map(|entry| {
-            entry
-                .expect("directory entry is readable")
-                .file_name()
-                .into_string()
-                .expect("file name is UTF-8")
-        })
-        .collect();
+fn file_names(out: &Path) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let mut names: Vec<String> = Vec::new();
+    for entry in fs::read_dir(out)? {
+        let name = entry?
+            .file_name()
+            .into_string()
+            .map_err(|_| "file name is UTF-8")?;
+        names.push(name);
+    }
     names.sort();
-    names
+    Ok(names)
 }
 
 /// The exact bytes of one generated block, markers excluded.
@@ -161,8 +167,8 @@ fn assert_block(document: &str, block_name: &str, expected: &[&str]) {
 }
 
 #[test]
-fn inputs_selects_references_from_the_graph() {
-    let inputs = inputs(&reference_graph()).expect("well-formed attributes project");
+fn inputs_selects_references_from_the_graph() -> Result<(), Box<dyn std::error::Error>> {
+    let inputs = inputs(&reference_graph()?)?;
 
     // A source contributes `path@commit` only when both attributes are
     // strings; a source missing its commit contributes nothing.
@@ -205,17 +211,17 @@ fn inputs_selects_references_from_the_graph() {
         "the designs artifact and the pathless handoff contribute nothing"
     );
 
-    let dir = TempDir::new().expect("temp dir");
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
 
     // The bound property also requires that the ledger gains no entity.
     let ledger = dir.path().join(".kaya").join("ledger.jsonl");
-    fs::create_dir_all(ledger.parent().expect("ledger directory")).expect("ledger directory");
-    fs::write(&ledger, "{\"id\":\"ev-1\"}\n{\"id\":\"ev-2\"}\n").expect("seed the ledger");
-    let ledger_before = fs::read(&ledger).expect("the ledger is readable");
+    fs::create_dir_all(ledger.parent().ok_or("ledger directory is present")?)?;
+    fs::write(&ledger, "{\"id\":\"ev-1\"}\n{\"id\":\"ev-2\"}\n")?;
+    let ledger_before = fs::read(&ledger)?;
 
-    let built = build(&inputs, &out).expect("the selected references build");
+    let built = build(&inputs, &out)?;
     let omitted: Vec<&str> = built.omitted.iter().map(|entry| entry.kind).collect();
     assert_eq!(
         omitted,
@@ -268,14 +274,15 @@ fn inputs_selects_references_from_the_graph() {
     );
 
     assert_eq!(
-        fs::read(&ledger).expect("the ledger is still readable"),
+        fs::read(&ledger)?,
         ledger_before,
         "a reuse projection writes markdown only: the ledger gains no entity"
     );
+    Ok(())
 }
 
 #[test]
-fn malformed_attributes_are_refused() {
+fn malformed_attributes_are_refused() -> Result<(), Box<dyn std::error::Error>> {
     let cases = [
         (
             "alpha/Source/bad-path",
@@ -308,13 +315,12 @@ fn malformed_attributes_are_refused() {
             "path",
         ),
     ];
-
     for (id, entity, attributes, attribute) in cases {
-        let dir = TempDir::new().expect("temp dir");
+        let dir = TempDir::new()?;
         let out = out_dir(&dir);
-        fs::create_dir_all(&out).expect("output directory");
+        fs::create_dir_all(&out)?;
 
-        let error = inputs(&graph_with(id, entity, attributes))
+        let error = inputs(&graph_with(id, entity, attributes)?)
             .expect_err("a non-string attribute is refused, never skipped");
         assert_eq!(
             LABEL_REUSE_ATTRIBUTE, LABEL_REUSE_ATTRIBUTE_LITERAL,
@@ -335,43 +341,44 @@ fn malformed_attributes_are_refused() {
             error.message
         );
         assert_eq!(
-            file_names(&out),
+            file_names(&out)?,
             Vec::<String>::new(),
             "a refused graph writes no document"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn blank_attributes_are_treated_as_absent() {
+fn blank_attributes_are_treated_as_absent() -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     node(
         &mut builder,
         "alpha/Source/blank-path",
         EntityType::Source,
         json!({ "path": "   ", "commit": "9f2c1a" }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Source/blank-commit",
         EntityType::Source,
         json!({ "path": "src/main.rs", "commit": "\t\r\n" }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Artifact/blank-handoff",
         EntityType::Artifact,
         json!({ "kind": "handoffs", "path": "  " }),
-    );
+    )?;
     node(
         &mut builder,
         "alpha/Run/padded",
         EntityType::Run,
         json!({ "command": "  cargo test  " }),
-    );
-    let graph = builder.build().expect("the blank-attribute graph builds");
+    )?;
+    let graph = builder.build()?;
 
-    let inputs = inputs(&graph).expect("blank attributes are absent, not malformed");
+    let inputs = inputs(&graph)?;
     assert!(
         inputs.revisions.is_empty(),
         "a blank path or commit contributes no revision: {:?}",
@@ -388,10 +395,10 @@ fn blank_attributes_are_treated_as_absent() {
         "a padded command survives input selection and is trimmed at rendering"
     );
 
-    let dir = TempDir::new().expect("temp dir");
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
-    let built = build(&inputs, &out).expect("the surviving command builds");
+    fs::create_dir_all(&out)?;
+    let built = build(&inputs, &out)?;
     assert_eq!(
         built.omitted,
         vec![
@@ -423,14 +430,14 @@ fn blank_attributes_are_treated_as_absent() {
         "the rendered reference is trimmed"
     );
 
-    let blank = TempDir::new().expect("temp dir");
+    let blank = TempDir::new()?;
     let blank_out = out_dir(&blank);
-    fs::create_dir_all(&blank_out).expect("output directory");
+    fs::create_dir_all(&blank_out)?;
     let blank_inputs = Inputs {
         revisions: vec![source("alpha/Source/one", " \n\t ")],
         ..Inputs::default()
     };
-    let built = build(&blank_inputs, &blank_out).expect("an empty reference never renders");
+    let built = build(&blank_inputs, &blank_out)?;
     assert!(
         !reproduction_path(&blank).exists(),
         "a whitespace-only reference drops its row and writes no document"
@@ -461,10 +468,11 @@ fn blank_attributes_are_treated_as_absent() {
         ],
         "a row without a reference leaves the kind empty"
     );
+    Ok(())
 }
 
 #[test]
-fn multiline_references_render_on_one_line() {
+fn multiline_references_render_on_one_line() -> Result<(), Box<dyn std::error::Error>> {
     let reference =
         "cargo test\n<!-- kaya:begin generated:reuse-handoff.reproduction-package -->\rcargo build";
     let inputs = Inputs {
@@ -472,10 +480,10 @@ fn multiline_references_render_on_one_line() {
         ..Inputs::default()
     };
 
-    let dir = TempDir::new().expect("temp dir");
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
-    let built = build(&inputs, &out).expect("a multiline reference builds");
+    fs::create_dir_all(&out)?;
+    let built = build(&inputs, &out)?;
     assert_eq!(
         built.summary.recomputed,
         vec![REPRODUCTION_BLOCK.to_owned()],
@@ -499,7 +507,7 @@ fn multiline_references_render_on_one_line() {
         "the row occupies exactly one line"
     );
 
-    let rebuilt = build(&inputs, &out).expect("the collapsed row still scans and rebuilds");
+    let rebuilt = build(&inputs, &out)?;
     assert!(
         rebuilt.summary.recomputed.is_empty(),
         "a second build recomputes nothing: {:?}",
@@ -515,10 +523,11 @@ fn multiline_references_render_on_one_line() {
         document,
         "the document keeps its bytes when nothing changed"
     );
+    Ok(())
 }
 
 #[test]
-fn identical_rows_are_deduplicated() {
+fn identical_rows_are_deduplicated() -> Result<(), Box<dyn std::error::Error>> {
     let inputs = Inputs {
         revisions: vec![
             source("alpha/Source/one", "src/main.rs@9f2c1a"),
@@ -531,10 +540,10 @@ fn identical_rows_are_deduplicated() {
         ..Inputs::default()
     };
 
-    let dir = TempDir::new().expect("temp dir");
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
-    let built = build(&inputs, &out).expect("duplicate rows build");
+    fs::create_dir_all(&out)?;
+    let built = build(&inputs, &out)?;
 
     let document = read(&reproduction_path(&dir));
     assert_eq!(
@@ -556,13 +565,14 @@ fn identical_rows_are_deduplicated() {
         ]),
         "the source map deduplicates the repeated ids"
     );
+    Ok(())
 }
 
 #[test]
-fn removing_the_last_block_deletes_the_document() {
-    let dir = TempDir::new().expect("temp dir");
+fn removing_the_last_block_deletes_the_document() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
     let path = reproduction_path(&dir);
     let seeded = "\
 <!-- kaya:begin generated:reuse-handoff.reproduction-package -->
@@ -570,15 +580,15 @@ fn removing_the_last_block_deletes_the_document() {
 - alpha/Source/one — src/main.rs@9f2c1a
 <!-- kaya:end generated:reuse-handoff.reproduction-package -->
 ";
-    fs::write(&path, seeded).expect("seed a block-only document");
+    fs::write(&path, seeded)?;
 
-    let built = build(&Inputs::default(), &out).expect("an empty projection removes the block");
+    let built = build(&Inputs::default(), &out)?;
     assert!(
         !path.exists(),
         "removing the last block deletes the now-empty document"
     );
     assert_eq!(
-        file_names(&out),
+        file_names(&out)?,
         Vec::<String>::new(),
         "no zero-byte document is left behind"
     );
@@ -618,10 +628,11 @@ fn removing_the_last_block_deletes_the_document() {
         ],
         "every empty kind is reported"
     );
+    Ok(())
 }
 
 #[test]
-fn authored_and_foreign_bytes_survive_a_rebuild() {
+fn authored_and_foreign_bytes_survive_a_rebuild() -> Result<(), Box<dyn std::error::Error>> {
     let seeded = "\
 # Handoffs
 
@@ -635,11 +646,11 @@ Keep this sentence.
 foreign bytes
 <!-- other-tool:end -->
 ";
-    let dir = TempDir::new().expect("temp dir");
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
     let path = handoff_path(&dir);
-    fs::write(&path, seeded).expect("seed the authored document");
+    fs::write(&path, seeded)?;
 
     let first = Inputs {
         handoffs: vec![source(
@@ -648,7 +659,7 @@ foreign bytes
         )],
         ..Inputs::default()
     };
-    build(&first, &out).expect("the authored document builds");
+    build(&first, &out)?;
     let document = read(&path);
     assert!(
         document.starts_with(seeded),
@@ -662,7 +673,7 @@ foreign bytes
         )],
         ..Inputs::default()
     };
-    build(&second, &out).expect("the authored document rebuilds");
+    build(&second, &out)?;
     let rebuilt = read(&path);
     assert!(
         rebuilt.starts_with(seeded),
@@ -683,10 +694,11 @@ foreign bytes
         1,
         "foreign managed bytes survive exactly once:\n{rebuilt}"
     );
+    Ok(())
 }
 
 #[test]
-fn second_build_reports_both_blocks_unchanged() {
+fn second_build_reports_both_blocks_unchanged() -> Result<(), Box<dyn std::error::Error>> {
     let inputs = Inputs {
         specs: Vec::new(),
         entries: Vec::new(),
@@ -698,11 +710,11 @@ fn second_build_reports_both_blocks_unchanged() {
         )],
     };
 
-    let dir = TempDir::new().expect("temp dir");
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
 
-    let first = build(&inputs, &out).expect("the documents build");
+    let first = build(&inputs, &out)?;
     assert_eq!(
         first.summary.recomputed,
         vec![REPRODUCTION_BLOCK.to_owned(), HANDOFF_BLOCK.to_owned()],
@@ -711,7 +723,7 @@ fn second_build_reports_both_blocks_unchanged() {
     let reproduction_bytes = read(&reproduction_path(&dir));
     let handoff_bytes = read(&handoff_path(&dir));
 
-    let second = build(&inputs, &out).expect("the documents rebuild");
+    let second = build(&inputs, &out)?;
     assert!(
         second.summary.recomputed.is_empty(),
         "the second build recomputes nothing: {:?}",
@@ -749,13 +761,14 @@ fn second_build_reports_both_blocks_unchanged() {
         handoff_bytes,
         "an unchanged handoff keeps its bytes"
     );
+    Ok(())
 }
 
 #[test]
-fn handoff_renders_wai_artifact_references() {
-    let dir = TempDir::new().expect("temp dir");
+fn handoff_renders_wai_artifact_references() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
 
     let inputs = Inputs {
         handoffs: vec![
@@ -765,7 +778,7 @@ fn handoff_renders_wai_artifact_references() {
         ..Inputs::default()
     };
 
-    let built = build(&inputs, &out).expect("a handoff document builds");
+    let built = build(&inputs, &out)?;
     assert_eq!(
         built.omitted,
         vec![
@@ -806,7 +819,7 @@ fn handoff_renders_wai_artifact_references() {
         "an omitted reproduction package writes no file"
     );
     assert_eq!(
-        file_names(&out),
+        file_names(&out)?,
         vec![HANDOFF_FILE.to_owned()],
         "only the populated kind writes a document"
     );
@@ -821,7 +834,6 @@ fn handoff_renders_wai_artifact_references() {
             "- artifact/wai-handoff-2 — .wai/projects/kaya/handoffs/2.md",
         ],
     );
-
     for (id, reference) in [
         ("artifact/wai-handoff-1", ".wai/projects/kaya/handoffs/1.md"),
         ("artifact/wai-handoff-2", ".wai/projects/kaya/handoffs/2.md"),
@@ -832,18 +844,18 @@ fn handoff_renders_wai_artifact_references() {
             "every row carries its artifact id and reference: {row}\n{document}"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn empty_kinds_are_omitted_and_write_no_file() {
-    let dir = TempDir::new().expect("temp dir");
+fn empty_kinds_are_omitted_and_write_no_file() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
     let untouched = out.join("notes.md");
-    fs::write(&untouched, "# Notes\n").expect("seed an unrelated document");
+    fs::write(&untouched, "# Notes\n")?;
 
-    let built =
-        build(&Inputs::default(), &out).expect("an empty projection builds without documents");
+    let built = build(&Inputs::default(), &out)?;
 
     assert_eq!(
         built.omitted,
@@ -896,7 +908,7 @@ fn empty_kinds_are_omitted_and_write_no_file() {
         "an empty handoff writes no file"
     );
     assert_eq!(
-        file_names(&out),
+        file_names(&out)?,
         vec!["notes.md".to_owned()],
         "no projection file is created, not even an empty or partial one"
     );
@@ -905,6 +917,7 @@ fn empty_kinds_are_omitted_and_write_no_file() {
         "# Notes\n",
         "building leaves an unrelated document byte-identical"
     );
+    Ok(())
 }
 
 #[test]
@@ -924,19 +937,16 @@ fn reuse_block_names_are_vocabulary_names() {
 }
 
 #[test]
-fn building_writes_markdown_only() {
-    let dir = TempDir::new().expect("temp dir");
+fn building_writes_markdown_only() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
 
     let ledger = dir.path().join(".kaya").join("ledger.jsonl");
-    fs::create_dir_all(ledger.parent().expect("ledger directory")).expect("ledger directory");
-    fs::write(&ledger, LEDGER_SEED).expect("seed the ledger");
-    let ledger_before = fs::read(&ledger).expect("ledger is readable");
-    let events_before = String::from_utf8(ledger_before.clone())
-        .expect("ledger seed is UTF-8")
-        .lines()
-        .count();
+    fs::create_dir_all(ledger.parent().ok_or("ledger directory is present")?)?;
+    fs::write(&ledger, LEDGER_SEED)?;
+    let ledger_before = fs::read(&ledger)?;
+    let events_before = String::from_utf8(ledger_before.clone())?.lines().count();
     assert_eq!(events_before, 2, "the seed holds two events");
 
     let inputs = Inputs {
@@ -947,7 +957,7 @@ fn building_writes_markdown_only() {
         )],
         ..Inputs::default()
     };
-    let built = build(&inputs, &out).expect("a reuse projection builds");
+    let built = build(&inputs, &out)?;
     let omitted: Vec<&str> = built.omitted.iter().map(|entry| entry.kind).collect();
     assert_eq!(
         omitted,
@@ -960,37 +970,36 @@ fn building_writes_markdown_only() {
     );
 
     assert_eq!(
-        file_names(&out),
+        file_names(&out)?,
         vec![HANDOFF_FILE.to_owned(), REPRODUCTION_FILE.to_owned()],
         "the build writes exactly the two markdown documents"
     );
-    for name in file_names(&out) {
+    for name in file_names(&out)? {
         assert!(
             name.ends_with(".md"),
             "the build writes markdown only, not {name}"
         );
     }
 
-    let ledger_after = fs::read(&ledger).expect("ledger still exists");
+    let ledger_after = fs::read(&ledger)?;
     assert_eq!(
         ledger_after, ledger_before,
         "building documents leaves every ledger byte identical"
     );
     assert_eq!(
-        String::from_utf8(ledger_after)
-            .expect("ledger is UTF-8")
-            .lines()
-            .count(),
+        String::from_utf8(ledger_after)?.lines().count(),
         events_before,
         "building documents appends no event"
     );
+    Ok(())
 }
 
 #[test]
-fn legacy_generated_block_in_a_reuse_document_is_refused() {
-    let dir = TempDir::new().expect("temp dir");
+fn legacy_generated_block_in_a_reuse_document_is_refused() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = TempDir::new()?;
     let out = out_dir(&dir);
-    fs::create_dir_all(&out).expect("output directory");
+    fs::create_dir_all(&out)?;
 
     let path = reproduction_path(&dir);
     let document = "\
@@ -1002,7 +1011,7 @@ fn legacy_generated_block_in_a_reuse_document_is_refused() {
 - p/Run/r1
 <!-- kaya:end generated:experiment-report -->
 ";
-    fs::write(&path, document).expect("seed a legacy generated block");
+    fs::write(&path, document)?;
 
     let inputs = Inputs {
         revisions: vec![source("src/repo/commit", "docs/research/spec.md@9f2c1a")],
@@ -1032,4 +1041,5 @@ fn legacy_generated_block_in_a_reuse_document_is_refused() {
         !handoff_path(&dir).exists(),
         "every existing document is validated before any document is written"
     );
+    Ok(())
 }

@@ -21,30 +21,32 @@ fn end_block() -> String {
     format!("<!-- kaya:end generated:{BLOCK} -->")
 }
 
-fn graph_of(nodes: &[(&str, EntityType, Value)]) -> Graph {
+fn graph_of(nodes: &[(&str, EntityType, Value)]) -> Result<Graph, Box<dyn std::error::Error>> {
     graph_with_edges(nodes, &[])
 }
 
 fn graph_with_edges(
     nodes: &[(&str, EntityType, Value)],
     edges: &[(Relationship, &str, &str)],
-) -> Graph {
+) -> Result<Graph, Box<dyn std::error::Error>> {
     let mut builder = GraphBuilder::new();
     for (id, entity, attributes) in nodes {
         builder
             .entity(*id, *entity, attributes.clone())
-            .expect("test node must be admitted");
+            .map_err(|error| format!("test node must be admitted: {error}"))?;
     }
     for (relationship, from, to) in edges {
         builder
             .relationship(*relationship, *from, *to)
-            .expect("test edge must be admitted");
+            .map_err(|error| format!("test edge must be admitted: {error}"))?;
     }
-    builder.build().expect("test graph must build")
+    Ok(builder
+        .build()
+        .map_err(|error| format!("test graph must build: {error}"))?)
 }
 
-fn read(path: &Path) -> String {
-    fs::read_to_string(path).expect("projection file must be readable")
+fn read(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    Ok(fs::read_to_string(path)?)
 }
 
 /// The `- …` rows of one `### <heading>` section, empty when it is absent.
@@ -66,8 +68,8 @@ fn isolated_rows(document: &str) -> Vec<String> {
 }
 
 #[test]
-fn authored_and_foreign_bytes_survive_recomputation() {
-    let dir = tempdir().unwrap();
+fn authored_and_foreign_bytes_survive_recomputation() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
 
     let before = "# Research\n\nIntro prose.\n\n\
@@ -83,20 +85,20 @@ fn authored_and_foreign_bytes_survive_recomputation() {
         begin_block(),
         end_block()
     );
-    fs::write(&path, &original).unwrap();
+    fs::write(&path, &original)?;
 
     let graph = graph_of(&[(
         "project/Question/Q-1",
         EntityType::Question,
         json!({"title": "Why?"}),
-    )]);
-    let summary = index::build(&graph, &path, 3).unwrap().summary;
+    )])?;
+    let summary = index::build(&graph, &path, 3)?.summary;
     assert_eq!(summary.recomputed, vec![BLOCK.to_owned()]);
 
-    let rebuilt = read(&path);
-    let begin = rebuilt.find(BEGIN_PREFIX).unwrap();
+    let rebuilt = read(&path)?;
+    let begin = rebuilt.find(BEGIN_PREFIX).ok_or("begin marker missing")?;
     let end_marker = end_block();
-    let end = rebuilt.find(&end_marker).unwrap();
+    let end = rebuilt.find(&end_marker).ok_or("end marker missing")?;
 
     assert_eq!(&rebuilt[..begin], before, "prefix bytes must not change");
     assert_eq!(
@@ -116,11 +118,13 @@ fn authored_and_foreign_bytes_survive_recomputation() {
         rebuilt.contains("### Isolated\n- project/Question/Q-1 — Question — Why?\n"),
         "an edgeless graph lists its node as isolated: {rebuilt}"
     );
+
+    Ok(())
 }
 
 #[test]
-fn identical_graphs_build_byte_identical_files() {
-    let dir = tempdir().unwrap();
+fn identical_graphs_build_byte_identical_files() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempdir()?;
     let first = dir.path().join("first.md");
     let second = dir.path().join("second.md");
 
@@ -139,14 +143,14 @@ fn identical_graphs_build_byte_identical_files() {
             ),
         ],
         &[(Relationship::Supports, "p/Experiment/E-1", "p/Finding/F-1")],
-    );
+    )?;
 
-    index::build(&graph, &first, 3).unwrap();
-    index::build(&graph, &second, 3).unwrap();
+    index::build(&graph, &first, 3)?;
+    index::build(&graph, &second, 3)?;
 
-    assert_eq!(read(&first), read(&second));
+    assert_eq!(read(&first)?, read(&second)?);
 
-    let document = read(&first);
+    let document = read(&first)?;
     let edge = "- p/Experiment/E-1 (Try it) -[supports]-> p/Finding/F-1 (It holds)";
     assert_eq!(
         document.matches(edge).count(),
@@ -170,52 +174,61 @@ fn identical_graphs_build_byte_identical_files() {
         );
     }
     assert!(
-        document.find("### Relationships").unwrap() < document.find("### Isolated").unwrap(),
+        document
+            .find("### Relationships")
+            .ok_or("relationships section missing")?
+            < document
+                .find("### Isolated")
+                .ok_or("isolated section missing")?,
         "relationships precede the isolated rows: {document}"
     );
     assert!(
         document.contains("_3 nodes from 3 events._"),
         "the summary counts the three distinct rendered node ids: {document}"
     );
+
+    Ok(())
 }
 
 #[test]
-fn second_build_reports_unchanged_and_does_not_rewrite() {
-    let dir = tempdir().unwrap();
+fn second_build_reports_unchanged_and_does_not_rewrite() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let graph = graph_of(&[(
         "p/Decision/D-1",
         EntityType::Decision,
         json!({"title": "Choose A"}),
-    )]);
+    )])?;
 
-    let first = index::build(&graph, &path, 3).unwrap().summary;
+    let first = index::build(&graph, &path, 3)?.summary;
     assert_eq!(first.recomputed, vec![BLOCK.to_owned()]);
-    let bytes = read(&path);
-    let modified = fs::metadata(&path).unwrap().modified().unwrap();
+    let bytes = read(&path)?;
+    let modified = fs::metadata(&path)?.modified()?;
 
-    let second = index::build(&graph, &path, 3).unwrap().summary;
+    let second = index::build(&graph, &path, 3)?.summary;
     assert!(second.recomputed.is_empty());
     assert_eq!(second.unchanged, vec![BLOCK.to_owned()]);
-    assert_eq!(read(&path), bytes);
-    assert_eq!(fs::metadata(&path).unwrap().modified().unwrap(), modified);
+    assert_eq!(read(&path)?, bytes);
+    assert_eq!(fs::metadata(&path)?.modified()?, modified);
+
+    Ok(())
 }
 
 #[test]
-fn new_node_recomputes_only_the_generated_block() {
-    let dir = tempdir().unwrap();
+fn new_node_recomputes_only_the_generated_block() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
 
     let first_graph = graph_of(&[(
         "p/Question/Q-1",
         EntityType::Question,
         json!({"title": "First"}),
-    )]);
-    index::build(&first_graph, &path, 3).unwrap();
-    let first = read(&path);
-    let begin = first.find(BEGIN_PREFIX).unwrap();
+    )])?;
+    index::build(&first_graph, &path, 3)?;
+    let first = read(&path)?;
+    let begin = first.find(BEGIN_PREFIX).ok_or("begin marker missing")?;
     let end_marker = end_block();
-    let end = first.find(&end_marker).unwrap();
+    let end = first.find(&end_marker).ok_or("end marker missing")?;
     let prefix = &first[..begin];
     let suffix = &first[end + end_marker.len()..];
 
@@ -230,12 +243,12 @@ fn new_node_recomputes_only_the_generated_block() {
             EntityType::Experiment,
             json!({"title": "Second"}),
         ),
-    ]);
-    let summary = index::build(&second_graph, &path, 4).unwrap().summary;
+    ])?;
+    let summary = index::build(&second_graph, &path, 4)?.summary;
     assert_eq!(summary.recomputed, vec![BLOCK.to_owned()]);
     assert!(summary.unchanged.is_empty());
 
-    let second = read(&path);
+    let second = read(&path)?;
     assert_ne!(first, second);
     assert!(second.starts_with(prefix));
     assert!(second.ends_with(suffix));
@@ -249,26 +262,32 @@ fn new_node_recomputes_only_the_generated_block() {
     );
     assert!(second.contains("- p/Experiment/E-1 — Experiment — Second"));
     assert!(second.contains("- p/Question/Q-1 — Question — First"));
+
+    Ok(())
 }
 
 #[test]
-fn unterminated_generated_block_refuses_naming_it_and_leaves_file_untouched() {
-    let dir = tempdir().unwrap();
+fn unterminated_generated_block_refuses_naming_it_and_leaves_file_untouched()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let original = format!("# Index\n\n{}\n- stale\n", begin_block());
-    fs::write(&path, &original).unwrap();
+    fs::write(&path, &original)?;
 
-    let graph = graph_of(&[("p/Question/Q-1", EntityType::Question, json!({}))]);
+    let graph = graph_of(&[("p/Question/Q-1", EntityType::Question, json!({}))])?;
     let error = index::build(&graph, &path, 3).unwrap_err();
 
     assert_eq!(error.label, "kaya.projection.managed_grammar");
     assert!(error.message.contains(BLOCK), "{}", error.message);
-    assert_eq!(read(&path), original);
+    assert_eq!(read(&path)?, original);
+
+    Ok(())
 }
 
 #[test]
-fn sources_name_every_rendered_node_and_order_is_deterministic() {
-    let dir = tempdir().unwrap();
+fn sources_name_every_rendered_node_and_order_is_deterministic()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let graph = graph_of(&[
         (
@@ -287,15 +306,17 @@ fn sources_name_every_rendered_node_and_order_is_deterministic() {
             EntityType::Idea,
             json!({"title": "Not indexed"}),
         ),
-    ]);
+    ])?;
 
-    let summary = index::build(&graph, &path, 3).unwrap().summary;
-    let document = read(&path);
-    let rendered: Vec<&str> = document
-        .lines()
-        .filter_map(|line| line.strip_prefix("- "))
-        .map(|rest| rest.split(" — ").next().unwrap())
-        .collect();
+    let summary = index::build(&graph, &path, 3)?.summary;
+    let document = read(&path)?;
+    let mut rendered: Vec<&str> = Vec::new();
+    for line in document.lines() {
+        let Some(rest) = line.strip_prefix("- ") else {
+            continue;
+        };
+        rendered.push(rest.split(" — ").next().ok_or("row lacks an id")?);
+    }
 
     assert_eq!(
         rendered,
@@ -322,11 +343,14 @@ fn sources_name_every_rendered_node_and_order_is_deterministic() {
             "{id} missing from sources"
         );
     }
+
+    Ok(())
 }
 
 #[test]
-fn artifact_and_run_sections_render_attributes_and_feed_sources() {
-    let dir = tempdir().unwrap();
+fn artifact_and_run_sections_render_attributes_and_feed_sources()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let graph = graph_of(&[
         (
@@ -345,10 +369,10 @@ fn artifact_and_run_sections_render_attributes_and_feed_sources() {
             json!({"sha": "abc123"}),
         ),
         ("p/Artifact/A-3", EntityType::Artifact, json!({})),
-    ]);
+    ])?;
 
-    let summary = index::build(&graph, &path, 3).unwrap().summary;
-    let document = read(&path);
+    let summary = index::build(&graph, &path, 3)?.summary;
+    let document = read(&path)?;
 
     assert!(
         !document.contains("### Isolated"),
@@ -402,11 +426,14 @@ fn artifact_and_run_sections_render_attributes_and_feed_sources() {
             "{id} missing from sources"
         );
     }
+
+    Ok(())
 }
 
 #[test]
-fn edge_endpoint_with_a_detail_section_renders_once_per_section_and_is_never_isolated() {
-    let dir = tempdir().unwrap();
+fn edge_endpoint_with_a_detail_section_renders_once_per_section_and_is_never_isolated()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let graph = graph_with_edges(
         &[
@@ -440,10 +467,10 @@ fn edge_endpoint_with_a_detail_section_renders_once_per_section_and_is_never_iso
             (Relationship::Supports, "p/Artifact/A-1", "p/Hypothesis/h1"),
             (Relationship::Observes, "p/Observation/o1", "p/Run/R-1"),
         ],
-    );
+    )?;
 
-    index::build(&graph, &path, 4).unwrap();
-    let document = read(&path);
+    index::build(&graph, &path, 4)?;
+    let document = read(&path)?;
 
     assert_eq!(
         section_rows(&document, "### Relationships"),
@@ -486,20 +513,22 @@ fn edge_endpoint_with_a_detail_section_renders_once_per_section_and_is_never_iso
         document.contains("_5 nodes from 4 events._"),
         "the summary counts each distinct node once across sections: {document}"
     );
+
+    Ok(())
 }
 
 #[test]
-fn empty_artifact_and_run_sections_are_skipped() {
-    let dir = tempdir().unwrap();
+fn empty_artifact_and_run_sections_are_skipped() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempdir()?;
     let path = dir.path().join("index.md");
     let graph = graph_of(&[(
         "p/Question/Q-1",
         EntityType::Question,
         json!({"title": "Why?"}),
-    )]);
+    )])?;
 
-    index::build(&graph, &path, 3).unwrap();
-    let document = read(&path);
+    index::build(&graph, &path, 3)?;
+    let document = read(&path)?;
     assert!(!document.contains("### Artifacts"));
     assert!(!document.contains("### Runs"));
     assert!(!document.contains("### Relationships"));
@@ -511,10 +540,13 @@ fn empty_artifact_and_run_sections_are_skipped() {
         document.contains("_1 nodes from 3 events._"),
         "only the isolated row is counted: {document}"
     );
+
+    Ok(())
 }
 
 #[test]
-fn scan_returns_managed_blocks_with_bodies_between_markers() {
+fn scan_returns_managed_blocks_with_bodies_between_markers()
+-> Result<(), Box<dyn std::error::Error>> {
     let document = "head\n\
         <!-- kaya:authored -->\n\
         keep\n\
@@ -524,7 +556,7 @@ fn scan_returns_managed_blocks_with_bodies_between_markers() {
         <!-- kaya:end generated:g -->\n\
         tail\n";
 
-    let blocks = scan(document).unwrap();
+    let blocks = scan(document)?;
     assert_eq!(
         blocks,
         vec![
@@ -538,10 +570,13 @@ fn scan_returns_managed_blocks_with_bodies_between_markers() {
             },
         ]
     );
+
+    Ok(())
 }
 
 #[test]
-fn replace_generated_preserves_outside_bytes_and_appends_with_a_blank_line() {
+fn replace_generated_preserves_outside_bytes_and_appends_with_a_blank_line()
+-> Result<(), Box<dyn std::error::Error>> {
     let document = "head\n\
         <!-- kaya:authored -->\n\
         keep\n\
@@ -551,7 +586,7 @@ fn replace_generated_preserves_outside_bytes_and_appends_with_a_blank_line() {
         <!-- kaya:end generated:g -->\n\
         tail\n";
 
-    let replaced = replace_generated(document, "g", "new\n").unwrap();
+    let replaced = replace_generated(document, "g", "new\n")?;
     let expected_prefix = "head\n\
         <!-- kaya:authored -->\n\
         keep\n\
@@ -564,17 +599,19 @@ fn replace_generated_preserves_outside_bytes_and_appends_with_a_blank_line() {
     );
 
     assert_eq!(
-        replace_generated("hello\n", "g", "body\n").unwrap(),
+        replace_generated("hello\n", "g", "body\n")?,
         "hello\n\n<!-- kaya:begin generated:g -->\nbody\n<!-- kaya:end generated:g -->\n"
     );
     assert_eq!(
-        replace_generated("", "g", "body\n").unwrap(),
+        replace_generated("", "g", "body\n")?,
         "<!-- kaya:begin generated:g -->\nbody\n<!-- kaya:end generated:g -->\n"
     );
+
+    Ok(())
 }
 
 #[test]
-fn mismatched_end_marker_is_refused_naming_the_block() {
+fn mismatched_end_marker_is_refused_naming_the_block() -> Result<(), Box<dyn std::error::Error>> {
     let document = "<!-- kaya:begin generated:alpha -->\n\
         x\n\
         <!-- kaya:end generated:beta -->\n";
@@ -583,4 +620,6 @@ fn mismatched_end_marker_is_refused_naming_the_block() {
     assert_eq!(error.label, "kaya.projection.managed_grammar");
     assert!(error.message.contains("alpha"), "{}", error.message);
     assert!(error.message.contains("beta"), "{}", error.message);
+
+    Ok(())
 }

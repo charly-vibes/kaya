@@ -173,54 +173,62 @@ fn events() -> BoxedPrintableGenerator<'static, Event> {
 /// Serialize a JSON object with its first level in the given key order
 /// (when the length matches) and whitespace injected between tokens;
 /// deeper levels recurse in map order, which parse treats the same.
-fn write_json(value: &Value, order: &[String], sep: &str) -> String {
+fn write_json(
+    value: &Value,
+    order: &[String],
+    sep: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
     let Value::Object(map) = value else {
-        return value.to_string();
+        return Ok(value.to_string());
     };
-    let ordered: Vec<(String, Value)> = if order.len() == map.len() {
-        order
-            .iter()
-            .map(|k| {
-                let v = map.get(k).expect("permuted key exists").clone();
-                (k.clone(), v)
-            })
-            .collect()
+    let mut ordered: Vec<(String, Value)> = Vec::with_capacity(map.len());
+    if order.len() == map.len() {
+        for k in order {
+            let v = map.get(k).ok_or("permuted key exists")?.clone();
+            ordered.push((k.clone(), v));
+        }
     } else {
-        map.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
-    };
-    let items: Vec<String> = ordered
-        .into_iter()
-        .map(|(k, v)| format!("\"{k}\":{sep}{}", write_json(&v, &[], sep)))
-        .collect();
+        for (k, v) in map {
+            ordered.push((k.clone(), v.clone()));
+        }
+    }
+    let mut items = Vec::with_capacity(ordered.len());
+    for (k, v) in ordered {
+        items.push(format!("\"{k}\":{sep}{}", write_json(&v, &[], sep)?));
+    }
     let joined = items.join(&format!(",{sep}"));
-    format!("{{{joined}}}")
+    Ok(format!("{{{joined}}}"))
 }
 
 /// Respell the canonical line: permuted top-level and data keys,
 /// whitespace between tokens, no trailing newline.
-fn respell(event: &Event, top_order: &[String], data_order: &[String], sep: &str) -> String {
-    let canonical = to_line(event).expect("event data is finite");
-    let value: Value =
-        serde_json::from_str(canonical.trim_end_matches('\n')).expect("canonical line is JSON");
-    let map = value.as_object().expect("canonical line is an object");
+fn respell(
+    event: &Event,
+    top_order: &[String],
+    data_order: &[String],
+    sep: &str,
+) -> Result<String, Box<dyn std::error::Error>> {
+    let canonical = to_line(event)?;
+    let value: Value = serde_json::from_str(canonical.trim_end_matches('\n'))?;
+    let map = value.as_object().ok_or("canonical line is an object")?;
     let mut parts = Vec::with_capacity(top_order.len());
     for key in top_order {
-        let field = map.get(key.as_str()).expect("permuted key is a field");
+        let field = map.get(key.as_str()).ok_or("permuted key is a field")?;
         let text = if key == "data" {
-            write_json(field, data_order, sep)
+            write_json(field, data_order, sep)?
         } else {
             field.to_string()
         };
         parts.push(format!("\"{key}\":{sep}{text}"));
     }
     let joined = parts.join(&format!(",{sep}"));
-    format!("{{{joined}}}")
+    Ok(format!("{{{joined}}}"))
 }
 
 #[hegel::test]
 fn one_event_one_line(tc: TestCase) {
     let event = tc.draw(events());
-    let line = to_line(&event).expect("event data is finite");
+    let line = to_line(&event).unwrap_or_else(|error| panic!("event data is finite: {error}"));
 
     // Exactly one newline, and it terminates the line, even when field
     // values themselves contain newlines (they are escaped by serde_json).
@@ -232,19 +240,20 @@ fn one_event_one_line(tc: TestCase) {
     assert!(line.ends_with('\n'), "to_line must end with a newline");
 
     // The emitted line parses back to the same event.
-    let parsed = parse_line(&line).expect("canonical line parses");
+    let parsed = parse_line(&line).unwrap_or_else(|error| panic!("canonical line parses: {error}"));
     assert_eq!(parsed, event, "round trip must preserve the event");
 
     // Serialization is idempotent: the second pass is byte-identical.
-    let again = to_line(&parse_line(&line).expect("canonical line re-parses"))
-        .expect("event data is finite");
+    let reparsed =
+        parse_line(&line).unwrap_or_else(|error| panic!("canonical line re-parses: {error}"));
+    let again = to_line(&reparsed).unwrap_or_else(|error| panic!("event data is finite: {error}"));
     assert_eq!(again, line, "to_line must be idempotent");
 }
 
 #[hegel::test]
 fn canonical_line_convergence(tc: TestCase) {
     let event = tc.draw(events());
-    let canonical = to_line(&event).expect("event data is finite");
+    let canonical = to_line(&event).unwrap_or_else(|error| panic!("event data is finite: {error}"));
 
     let top_order = tc.draw(gs::permutations(
         TOP_KEYS.iter().map(|k| k.to_string()).collect::<Vec<_>>(),
@@ -263,17 +272,19 @@ fn canonical_line_convergence(tc: TestCase) {
         "  ".to_string(),
     ]));
 
-    let variant = respell(&event, &top_order, &data_order, &sep);
+    let variant = respell(&event, &top_order, &data_order, &sep)
+        .unwrap_or_else(|error| panic!("respell must not fail: {error}"));
 
     // The respelling parses to the same event and re-serializes to
     // byte-identical canonical bytes.
-    let from_variant = parse_line(&variant).expect("respelled line parses");
+    let from_variant =
+        parse_line(&variant).unwrap_or_else(|error| panic!("respelled line parses: {error}"));
     assert_eq!(
         from_variant, event,
         "key order and whitespace must not change the event"
     );
     assert_eq!(
-        to_line(&from_variant).expect("event data is finite"),
+        to_line(&from_variant).unwrap_or_else(|error| panic!("event data is finite: {error}")),
         canonical,
         "every spelling must converge to the same canonical bytes"
     );
@@ -281,19 +292,21 @@ fn canonical_line_convergence(tc: TestCase) {
     // Trailing-whitespace stripping (the unterminated-line case) also
     // converges.
     let stripped = variant.trim_end_matches(['\n', '\t', ' ']);
-    let from_stripped = parse_line(stripped).expect("unterminated respelled line parses");
+    let from_stripped = parse_line(stripped)
+        .unwrap_or_else(|error| panic!("unterminated respelled line parses: {error}"));
     assert_eq!(from_stripped, event);
     assert_eq!(
-        to_line(&from_stripped).expect("event data is finite"),
+        to_line(&from_stripped).unwrap_or_else(|error| panic!("event data is finite: {error}")),
         canonical
     );
 
     // So does the canonical line itself, stripped of its trailing newline.
     let bare = canonical.trim_end_matches('\n');
-    let from_bare = parse_line(bare).expect("unterminated canonical line parses");
+    let from_bare = parse_line(bare)
+        .unwrap_or_else(|error| panic!("unterminated canonical line parses: {error}"));
     assert_eq!(from_bare, event);
     assert_eq!(
-        to_line(&from_bare).expect("event data is finite"),
+        to_line(&from_bare).unwrap_or_else(|error| panic!("event data is finite: {error}")),
         canonical
     );
 }

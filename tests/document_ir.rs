@@ -31,52 +31,61 @@ const AUTHORED_BEGIN: &str = "<!-- kaya:authored -->";
 const AUTHORED_END: &str = "<!-- kaya:end authored -->";
 const RECORD_BLOCK: &str = "exploration.experiment-record";
 
-fn node(builder: &mut GraphBuilder, id: &str, entity: EntityType) {
+type TestResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+fn node(builder: &mut GraphBuilder, id: &str, entity: EntityType) -> TestResult<()> {
     builder
         .entity(id, entity, serde_json::json!({}))
-        .expect("node id is namespace-qualified");
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
-fn edge(builder: &mut GraphBuilder, relationship: Relationship, from: &str, to: &str) {
+fn edge(
+    builder: &mut GraphBuilder,
+    relationship: Relationship,
+    from: &str,
+    to: &str,
+) -> TestResult<()> {
     builder
         .relationship(relationship, from, to)
-        .expect("relationship direction follows the grammar");
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// One experiment with declared intent and one executed, observed run.
-fn graph() -> Graph {
+fn graph() -> TestResult<Graph> {
     let mut builder = GraphBuilder::new();
-    node(&mut builder, "p/Experiment/exp1", EntityType::Experiment);
-    node(&mut builder, "p/Question/q1", EntityType::Question);
-    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis);
-    node(&mut builder, "p/Run/r1", EntityType::Run);
-    node(&mut builder, "p/Observation/o1", EntityType::Observation);
-    node(&mut builder, "p/Finding/f1", EntityType::Finding);
+    node(&mut builder, "p/Experiment/exp1", EntityType::Experiment)?;
+    node(&mut builder, "p/Question/q1", EntityType::Question)?;
+    node(&mut builder, "p/Hypothesis/h1", EntityType::Hypothesis)?;
+    node(&mut builder, "p/Run/r1", EntityType::Run)?;
+    node(&mut builder, "p/Observation/o1", EntityType::Observation)?;
+    node(&mut builder, "p/Finding/f1", EntityType::Finding)?;
     edge(
         &mut builder,
         Relationship::Investigates,
         "p/Question/q1",
         "p/Experiment/exp1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Predicts,
         "p/Hypothesis/h1",
         "p/Experiment/exp1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Executes,
         "p/Run/r1",
         "p/Experiment/exp1",
-    );
+    )?;
     edge(
         &mut builder,
         Relationship::Observes,
         "p/Observation/o1",
         "p/Run/r1",
-    );
-    builder.build().expect("graph is acyclic and complete")
+    )?;
+    Ok(builder.build().map_err(|e| e.to_string())?)
 }
 
 /// A promotion state with one human assertion whose evidence ids are known.
@@ -105,16 +114,16 @@ fn authored_document(prose: &str) -> String {
 }
 
 /// The bytes strictly between the authored markers of `document`.
-fn authored_region(document: &str) -> String {
+fn authored_region(document: &str) -> TestResult<String> {
     let start = document
         .find(AUTHORED_BEGIN)
-        .expect("the fixture has an authored marker")
+        .ok_or("the fixture has an authored marker")?
         + AUTHORED_BEGIN.len()
         + 1;
     let end = document
         .find(AUTHORED_END)
-        .expect("the fixture closes the authored block");
-    document[start..end].to_string()
+        .ok_or("the fixture closes the authored block")?;
+    Ok(document[start..end].to_string())
 }
 
 fn source(path: &str, bytes: &str) -> SourceDocument {
@@ -163,20 +172,21 @@ fn ir_materializes_deterministically() {
 }
 
 #[test]
-fn generated_provenance_equals_the_source_map() {
-    let dir = tempfile::tempdir().expect("temp workspace");
+fn generated_provenance_equals_the_source_map() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().join("report.md");
-    fs::write(&path, authored_document("Human interpretation.")).expect("seed the authored report");
+    fs::write(&path, authored_document("Human interpretation."))?;
 
-    let built = report::build(&graph(), "p/Experiment/exp1", &path, &promotion())
-        .expect("the report builds");
+    let graph = graph()?;
+    let built = report::build(&graph, "p/Experiment/exp1", &path, &promotion())
+        .map_err(|e| e.to_string())?;
 
     assert!(
         !generated_records(&built.ir).is_empty(),
         "the report carries generated records"
     );
     for (id, record) in generated_records(&built.ir) {
-        let block = id.rsplit('#').next().expect("the id names its block");
+        let block = id.rsplit('#').next().ok_or("the id names its block")?;
         // The emitted source map keys project documents by bare block name
         // and experiment reports by `<block>:<experiment id>`; the record's
         // provenance is exactly the union of the block's entries.
@@ -200,16 +210,18 @@ fn generated_provenance_equals_the_source_map() {
             "record {id} provenance is exactly the emitted source map entry"
         );
     }
+    Ok(())
 }
 
 #[test]
-fn provenance_names_assertion_event_ids() {
-    let dir = tempfile::tempdir().expect("temp workspace");
+fn provenance_names_assertion_event_ids() -> TestResult<()> {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().join("report.md");
-    fs::write(&path, authored_document("Human interpretation.")).expect("seed the authored report");
+    fs::write(&path, authored_document("Human interpretation."))?;
 
-    let built = report::build(&graph(), "p/Experiment/exp1", &path, &promotion())
-        .expect("the report builds");
+    let graph = graph()?;
+    let built = report::build(&graph, "p/Experiment/exp1", &path, &promotion())
+        .map_err(|e| e.to_string())?;
 
     let mut all: Vec<&String> = built
         .ir
@@ -223,18 +235,20 @@ fn provenance_names_assertion_event_ids() {
         all.contains(&&"assertion-1-ev".to_string()),
         "the record provenance names the assertion's event id: {all:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn authored_record_references_not_copies() {
+fn authored_record_references_not_copies() -> TestResult<()> {
     let prose = "Human interpretation of the record.\n<!-- kaya:cites evt-aaa evt-bbb -->";
-    let dir = tempfile::tempdir().expect("temp workspace");
+    let dir = tempfile::tempdir()?;
     let path = dir.path().join("report.md");
     let document = authored_document(prose);
-    fs::write(&path, &document).expect("seed the authored report");
+    fs::write(&path, &document)?;
 
-    let built = report::build(&graph(), "p/Experiment/exp1", &path, &promotion())
-        .expect("the report builds");
+    let graph = graph()?;
+    let built = report::build(&graph, "p/Experiment/exp1", &path, &promotion())
+        .map_err(|e| e.to_string())?;
 
     let authored: Vec<&ir::Record> = built
         .ir
@@ -251,67 +265,68 @@ fn authored_record_references_not_copies() {
     );
     assert_eq!(
         record.content_hash,
-        sha256(&authored_region(&document)),
+        sha256(&authored_region(&document)?),
         "the authored record hashes its region bytes"
     );
 
-    let serialized = serde_json::to_string(&record).expect("records serialize");
+    let serialized = serde_json::to_string(&record)?;
     assert!(
         !serialized.contains("Human interpretation"),
         "the authored record stores no authored bytes: {serialized}"
     );
+    Ok(())
 }
 
 #[test]
-fn authored_hash_tracks_region_bytes() {
+fn authored_hash_tracks_region_bytes() -> TestResult<()> {
     let first_prose = "First interpretation.";
     let second_prose = "Second interpretation.";
-    let dir = tempfile::tempdir().expect("temp workspace");
+    let dir = tempfile::tempdir()?;
     let path = dir.path().join("report.md");
 
-    fs::write(&path, authored_document(first_prose)).expect("seed the authored report");
-    let first = report::build(&graph(), "p/Experiment/exp1", &path, &promotion())
-        .expect("the report builds");
-    fs::write(&path, authored_document(second_prose)).expect("change the authored prose");
-    let second = report::build(&graph(), "p/Experiment/exp1", &path, &promotion())
-        .expect("the report rebuilds");
+    fs::write(&path, authored_document(first_prose))?;
+    let graph = graph()?;
+    let first = report::build(&graph, "p/Experiment/exp1", &path, &promotion())
+        .map_err(|e| e.to_string())?;
+    fs::write(&path, authored_document(second_prose))?;
+    let second = report::build(&graph, "p/Experiment/exp1", &path, &promotion())
+        .map_err(|e| e.to_string())?;
 
-    let hash = |built: &report::Built| {
-        built
+    let hash = |built: &report::Built| -> TestResult<String> {
+        let record = built
             .ir
             .records
             .values()
             .find(|record| matches!(record.kind, RecordKind::AuthoredBlock))
-            .map(|record| record.content_hash.clone())
-            .expect("an authored record exists")
+            .ok_or("an authored record exists")?;
+        Ok(record.content_hash.clone())
     };
     assert_ne!(
-        hash(&first),
-        hash(&second),
+        hash(&first)?,
+        hash(&second)?,
         "changing the authored region changes its hash"
     );
+    Ok(())
 }
 
 #[test]
-fn cache_outside_sources_leaves_ir_identical() {
-    let fixture = CliFixture::new();
-    let first = fixture.ir();
-    fs::write(fixture.root().join(".kaya/ir-cache.json"), "{\"junk\":1}")
-        .expect("plant a fake build cache");
+fn cache_outside_sources_leaves_ir_identical() -> TestResult<()> {
+    let fixture = CliFixture::new()?;
+    let first = fixture.ir()?;
+    fs::write(fixture.root().join(".kaya/ir-cache.json"), "{\"junk\":1}")?;
     let public = fixture.root().join("docs/public/junk-page.md");
-    fs::create_dir_all(public.parent().expect("the copy has a parent"))
-        .expect("create the rendered-copy directory");
-    fs::write(&public, "a rendered copy outside the document sources")
-        .expect("plant a rendered copy");
-    let second = fixture.ir();
+    fs::create_dir_all(public.parent().ok_or("the copy has a parent")?)?;
+    fs::write(&public, "a rendered copy outside the document sources")?;
+    let second = fixture.ir()?;
     assert_eq!(
         first, second,
         "caches and copies outside the sources cannot change the IR"
     );
+    Ok(())
 }
 
 #[test]
-fn composed_record_holds_document_records() {
+fn composed_record_holds_document_records() -> TestResult<()> {
     let sources = vec![source(
         "docs/research/overview.md",
         &authored_document("Overview prose."),
@@ -332,7 +347,7 @@ fn composed_record_holds_document_records() {
     let page = materialized
         .records
         .get("publication#overview")
-        .expect("the composed page record exists");
+        .ok_or("the composed page record exists")?;
     assert!(
         matches!(page.kind, RecordKind::Composed),
         "the page record is composed"
@@ -348,6 +363,7 @@ fn composed_record_holds_document_records() {
             .contains_key("docs/research/overview.md#orientation.project-overview"),
         "the contained document record exists"
     );
+    Ok(())
 }
 
 /// A committed record workspace driving the built binary.
@@ -356,13 +372,13 @@ struct CliFixture {
 }
 
 impl CliFixture {
-    fn new() -> Self {
-        let dir = tempfile::tempdir().expect("temp workspace");
+    fn new() -> TestResult<Self> {
+        let dir = tempfile::tempdir()?;
         let root = dir.path();
-        Self::git(root, &["init", "--quiet"]);
-        Self::git(root, &["config", "user.name", "kaya document ir"]);
-        Self::git(root, &["config", "user.email", "ir@example.invalid"]);
-        Self::run_ok(root, &["init"]);
+        Self::git(root, &["init", "--quiet"])?;
+        Self::git(root, &["config", "user.name", "kaya document ir"])?;
+        Self::git(root, &["config", "user.email", "ir@example.invalid"])?;
+        Self::run_ok(root, &["init"])?;
         let seed = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join(".kaya/seeds/add-core-research-record.jsonl");
         Self::run_ok(
@@ -371,72 +387,67 @@ impl CliFixture {
                 "import",
                 "model",
                 "--file",
-                seed.to_str().expect("seed path is UTF-8"),
+                seed.to_str().ok_or("seed path is UTF-8")?,
             ],
-        );
+        )?;
         // `build` verifies the ledger against git HEAD, so the seed commits
         // before the first build.
-        Self::git(root, &["add", "--all"]);
+        Self::git(root, &["add", "--all"])?;
         Self::git(
             root,
             &["commit", "--quiet", "--message", "record the model seed"],
-        );
+        )?;
         let index = root.join("docs/research/index.md");
-        fs::create_dir_all(index.parent().expect("the index has a parent"))
-            .expect("create the research directory");
+        fs::create_dir_all(index.parent().ok_or("the index has a parent")?)?;
         fs::write(
             &index,
             authored_document("Human interpretation of the record."),
-        )
-        .expect("seed the authored index");
-        Self::run_ok(root, &["build"]);
-        Self::git(root, &["add", "--all"]);
+        )?;
+        Self::run_ok(root, &["build"])?;
+        Self::git(root, &["add", "--all"])?;
         Self::git(
             root,
             &["commit", "--quiet", "--message", "commit the record"],
-        );
-        Self { dir }
+        )?;
+        Ok(Self { dir })
     }
 
     fn root(&self) -> &Path {
         self.dir.path()
     }
 
-    fn ir(&self) -> String {
-        let output = AssertCommand::cargo_bin("kaya")
-            .expect("kaya binary is built")
+    fn ir(&self) -> TestResult<String> {
+        let output = AssertCommand::cargo_bin("kaya")?
             .current_dir(self.root())
             .args(["ir"])
-            .output()
-            .expect("kaya ir runs");
+            .output()?;
         assert!(
             output.status.success(),
             "kaya ir exits zero: {}",
             String::from_utf8_lossy(&output.stderr)
         );
-        String::from_utf8(output.stdout).expect("kaya ir prints UTF-8")
+        Ok(String::from_utf8(output.stdout)?)
     }
 
-    fn run_ok(root: &Path, args: &[&str]) {
-        let output = AssertCommand::cargo_bin("kaya")
-            .expect("kaya binary is built")
+    fn run_ok(root: &Path, args: &[&str]) -> TestResult<()> {
+        let output = AssertCommand::cargo_bin("kaya")?
             .current_dir(root)
             .args(args)
-            .output()
-            .expect("kaya runs");
+            .output()?;
         assert!(
             output.status.success(),
             "kaya {args:?} exits zero: {}",
             String::from_utf8_lossy(&output.stderr)
         );
+        Ok(())
     }
 
-    fn git(root: &Path, args: &[&str]) {
+    fn git(root: &Path, args: &[&str]) -> TestResult<()> {
         let status = StdCommand::new("git")
             .current_dir(root)
             .args(args)
-            .status()
-            .expect("git runs");
+            .status()?;
         assert!(status.success(), "git {args:?} succeeds");
+        Ok(())
     }
 }

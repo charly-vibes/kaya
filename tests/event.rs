@@ -26,43 +26,38 @@ fn record() -> String {
     record_with(r#"{"passed":3}"#)
 }
 
+type Edit = Box<dyn Fn(&mut Map<String, Value>)>;
 fn edited(edit: impl FnOnce(&mut Map<String, Value>)) -> String {
-    let mut value: Value = serde_json::from_str(&record()).expect("fixture is valid JSON");
-    edit(value.as_object_mut().expect("fixture is a JSON object"));
+    let mut value: Value = serde_json::from_str(&record())
+        .unwrap_or_else(|error| panic!("fixture is valid JSON: {error}"));
+    edit(
+        value
+            .as_object_mut()
+            .unwrap_or_else(|| panic!("fixture is a JSON object")),
+    );
     value.to_string()
 }
 
 #[test]
-fn well_formed_record_round_trips_byte_identically() {
+fn well_formed_record_round_trips_byte_identically() -> Result<(), Box<dyn std::error::Error>> {
     let line = record();
-    let event = parse_line(&line).expect("well-formed record parses");
-    let written = to_line(&event).expect("event data is finite");
+    let event = parse_line(&line)?;
+    let written = to_line(&event)?;
     assert_eq!(written, line);
-    assert_eq!(
-        parse_line(&written).expect("serialized record parses"),
-        event
-    );
-    assert_eq!(
-        to_line(&parse_line(&written).unwrap()).expect("event data is finite"),
-        written
-    );
+    assert_eq!(parse_line(&written)?, event);
+    assert_eq!(to_line(&parse_line(&written)?)?, written);
 
     // The canonical line is newline-terminated; an unterminated line is still
     // accepted on input and canonicalized on the way out.
     let unterminated = line.trim_end_matches('\n');
-    assert_eq!(
-        parse_line(unterminated).expect("unterminated line parses"),
-        event
-    );
-    assert_eq!(
-        to_line(&parse_line(unterminated).unwrap()).expect("event data is finite"),
-        line
-    );
+    assert_eq!(parse_line(unterminated)?, event);
+    assert_eq!(to_line(&parse_line(unterminated)?)?, line);
+    Ok(())
 }
 
 #[test]
-fn well_formed_record_validates_every_field() {
-    let event = parse_line(&record()).expect("well-formed record parses");
+fn well_formed_record_validates_every_field() -> Result<(), Box<dyn std::error::Error>> {
+    let event = parse_line(&record())?;
     assert_eq!(event.id, "01JAV3Z0Y6W4Z5X8B7C6D5E4F3");
     assert_eq!(event.schema, SCHEMA_V0);
     assert_eq!(event.r#type, "experiment.run.completed");
@@ -76,54 +71,87 @@ fn well_formed_record_validates_every_field() {
     assert_eq!(event.provenance.version, "0.1.0");
     assert_eq!(event.provenance.reference, "commit:abc123");
     assert_eq!(event.artifacts, vec!["reports/run.json".to_owned()]);
+    Ok(())
 }
 
 #[test]
-fn unknown_schema_version_is_refused() {
+fn unknown_schema_version_is_refused() -> Result<(), Box<dyn std::error::Error>> {
     let line = edited(|record| {
         record.insert("schema".to_owned(), json!("kaya.event/v9"));
     });
-    let err = parse_line(&line).expect_err("unknown schema version is refused");
+    let Err(err) = parse_line(&line) else {
+        panic!("unknown schema version is refused");
+    };
     assert_eq!(err.label, "kaya.event.schema_version_pinned");
     assert!(err.message.contains("kaya.event/v9"), "{}", err.message);
     assert!(err.message.contains("kaya.event/v0"), "{}", err.message);
     assert_eq!(err.to_string(), format!("{}: {}", err.label, err.message));
+    Ok(())
 }
 
 #[test]
-fn missing_provenance_is_refused_naming_provenance() {
-    let line = edited(|record| {
-        record.remove("provenance");
-    });
-    let err = parse_line(&line).expect_err("record without provenance is refused");
-    assert_eq!(err.label, "kaya.event.field_set_closed");
-    assert!(err.message.contains("provenance"), "{}", err.message);
-    assert!(err.message.contains("missing"), "{}", err.message);
+fn missing_extra_and_unknown_actor_fields_are_refused_by_name()
+-> Result<(), Box<dyn std::error::Error>> {
+    let cases: [(&str, Edit, &str, &[&str]); 3] = [
+        (
+            "missing provenance",
+            Box::new(|record: &mut Map<String, Value>| {
+                record.remove("provenance");
+            }),
+            "kaya.event.field_set_closed",
+            &["provenance", "missing"],
+        ),
+        (
+            "extra field",
+            Box::new(|record: &mut Map<String, Value>| {
+                record.insert("note".to_owned(), json!("added by hand"));
+            }),
+            "kaya.event.field_set_closed",
+            &["note", "closed"],
+        ),
+        (
+            "unknown actor kind",
+            Box::new(|record: &mut Map<String, Value>| {
+                let actor = record
+                    .get_mut("actor")
+                    .and_then(Value::as_object_mut)
+                    .unwrap_or_else(|| panic!("fixture actor"));
+                actor.insert("type".to_owned(), json!("robot"));
+            }),
+            "kaya.event.actor_present",
+            &["robot", "tool, human, agent"],
+        ),
+    ];
+    for (name, edit, label, needles) in cases {
+        let Err(err) = parse_line(&edited(edit)) else {
+            panic!("{name} is refused");
+        };
+        assert_eq!(err.label, label, "{name} carries its label: {label}");
+        for needle in needles {
+            assert!(
+                err.message.contains(needle),
+                "{name} names {needle}: {}",
+                err.message
+            );
+        }
+    }
+    Ok(())
 }
 
 #[test]
-fn missing_any_required_field_is_refused_by_name() {
-    let err = parse_line(&edited(|record| {
+fn missing_any_required_field_is_refused_by_name() -> Result<(), Box<dyn std::error::Error>> {
+    let Err(err) = parse_line(&edited(|record| {
         record.remove("artifacts");
-    }))
-    .expect_err("record without artifacts is refused");
+    })) else {
+        panic!("record without artifacts is refused");
+    };
     assert_eq!(err.label, "kaya.event.field_set_closed");
     assert!(err.message.contains("artifacts"), "{}", err.message);
+    Ok(())
 }
 
 #[test]
-fn extra_field_is_refused_naming_it() {
-    let err = parse_line(&edited(|record| {
-        record.insert("note".to_owned(), json!("added by hand"));
-    }))
-    .expect_err("record with an extra field is refused");
-    assert_eq!(err.label, "kaya.event.field_set_closed");
-    assert!(err.message.contains("note"), "{}", err.message);
-    assert!(err.message.contains("closed"), "{}", err.message);
-}
-
-#[test]
-fn bare_and_short_types_are_refused() {
+fn bare_and_short_types_are_refused() -> Result<(), Box<dyn std::error::Error>> {
     for bad in [
         "created",
         "run.completed",
@@ -135,7 +163,9 @@ fn bare_and_short_types_are_refused() {
         let line = edited(|record| {
             record.insert("type".to_owned(), json!(bad));
         });
-        let err = parse_line(&line).expect_err(&format!("type {bad} should be refused"));
+        let Err(err) = parse_line(&line) else {
+            panic!("type {bad} should be refused");
+        };
         assert_eq!(err.label, "kaya.event.type_namespaced", "type {bad}");
         assert!(err.message.contains(bad), "{}", err.message);
         assert!(
@@ -149,10 +179,12 @@ fn bare_and_short_types_are_refused() {
             err.message
         );
     }
+    Ok(())
 }
 
 #[test]
-fn namespaced_lowercase_types_are_accepted() {
+fn canonical_variants_parse_and_non_object_lines_are_refused()
+-> Result<(), Box<dyn std::error::Error>> {
     for good in [
         "experiment.run.completed",
         "model.entity.created",
@@ -162,12 +194,30 @@ fn namespaced_lowercase_types_are_accepted() {
             record.insert("type".to_owned(), json!(good));
         });
         let event = parse_line(&line).unwrap_or_else(|_| panic!("type {good} should parse"));
-        assert_eq!(event.r#type, good);
+        assert_eq!(event.r#type, good, "type {good} is kept verbatim");
     }
+
+    let offset_line = edited(|record| {
+        record.insert("timestamp".to_owned(), json!("2026-11-16T10:00:00+00:00"));
+    });
+    let offset_event = parse_line(&offset_line)?;
+    assert_eq!(
+        offset_event.timestamp, "2026-11-16T10:00:00+00:00",
+        "an explicit UTC zero offset is kept verbatim"
+    );
+
+    let Err(err) = parse_line("[]") else {
+        panic!("a non-object line is refused");
+    };
+    assert_eq!(
+        err.label, "kaya.event.record_object",
+        "a non-object line names the record_object rule"
+    );
+    Ok(())
 }
 
 #[test]
-fn non_utc_and_loose_timestamps_are_refused() {
+fn non_utc_and_loose_timestamps_are_refused() -> Result<(), Box<dyn std::error::Error>> {
     for bad in [
         "2026-11-16T10:00:00+02:00",
         "2026-11-16 10:00:00",
@@ -178,24 +228,19 @@ fn non_utc_and_loose_timestamps_are_refused() {
         let line = edited(|record| {
             record.insert("timestamp".to_owned(), json!(bad));
         });
-        let err = parse_line(&line).expect_err(&format!("timestamp {bad} should be refused"));
+        let Err(err) = parse_line(&line) else {
+            panic!("timestamp {bad} should be refused");
+        };
         assert_eq!(err.label, "kaya.event.timestamp_rfc3339", "timestamp {bad}");
         assert!(err.message.contains(bad), "{}", err.message);
         assert!(err.message.contains("RFC 3339"), "{}", err.message);
     }
+    Ok(())
 }
 
 #[test]
-fn utc_timestamps_with_explicit_zero_offset_are_accepted() {
-    let line = edited(|record| {
-        record.insert("timestamp".to_owned(), json!("2026-11-16T10:00:00+00:00"));
-    });
-    let event = parse_line(&line).expect("UTC +00:00 is RFC 3339 UTC");
-    assert_eq!(event.timestamp, "2026-11-16T10:00:00+00:00");
-}
-
-#[test]
-fn interpretation_fields_are_refused_pointing_at_promotion() {
+fn interpretation_fields_are_refused_pointing_at_promotion()
+-> Result<(), Box<dyn std::error::Error>> {
     for key in [
         "verdict",
         "conclusion",
@@ -204,16 +249,18 @@ fn interpretation_fields_are_refused_pointing_at_promotion() {
         "hypothesis_status",
     ] {
         let data = format!("{{\"{key}\":\"hypothesis-false\"}}");
-        let err =
-            parse_line(&record_with(&data)).expect_err(&format!("data.{key} should be refused"));
+        let Err(err) = parse_line(&record_with(&data)) else {
+            panic!("data.{key} should be refused");
+        };
         assert_eq!(err.label, "kaya.event.observation_only", "data.{key}");
         assert!(err.message.contains(key), "{}", err.message);
         assert!(err.message.contains("kaya.promotion"), "{}", err.message);
     }
+    Ok(())
 }
 
 #[test]
-fn promotion_records_may_carry_interpretation_fields() {
+fn promotion_records_may_carry_interpretation_fields() -> Result<(), Box<dyn std::error::Error>> {
     let line = concat!(
         "{\"id\":\"conclusion-1\",\"schema\":\"kaya.event/v0\",",
         "\"type\":\"promotion.conclusion.established\",",
@@ -224,35 +271,42 @@ fn promotion_records_may_carry_interpretation_fields() {
         "\"provenance\":{\"tool\":\"kaya\",\"version\":\"0.1.0\",\"reference\":\"assertion-1\"},",
         "\"artifacts\":[]}\n"
     );
-    let event = parse_line(line).expect("promotion records are the interpretation channel");
+    let event = parse_line(line)?;
     assert_eq!(event.r#type, "promotion.conclusion.established");
     assert_eq!(
         event.data["conclusion"],
         serde_json::json!("H-001 partially supported")
     );
+    Ok(())
 }
 
 #[test]
-fn non_object_data_is_refused() {
+fn non_object_data_is_refused() -> Result<(), Box<dyn std::error::Error>> {
     for bad in ["[]", "\"observations\"", "3", "null", "true"] {
-        let err = parse_line(&record_with(bad)).expect_err(&format!("data {bad} refused"));
+        let Err(err) = parse_line(&record_with(bad)) else {
+            panic!("data {bad} refused");
+        };
         assert_eq!(err.label, "kaya.event.data_object", "data {bad}");
         assert!(err.message.contains("data"), "{}", err.message);
     }
+    Ok(())
 }
 
 #[test]
-fn non_string_artifacts_are_refused() {
-    let err = parse_line(&edited(|record| {
+fn non_string_artifacts_are_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let Err(err) = parse_line(&edited(|record| {
         record.insert("artifacts".to_owned(), json!(["reports/run.json", 7]));
-    }))
-    .expect_err("non-string artifact is refused");
+    })) else {
+        panic!("non-string artifact is refused");
+    };
     assert_eq!(err.label, "kaya.event.artifacts_strings");
     assert!(err.message.contains("artifacts[1]"), "{}", err.message);
+    Ok(())
 }
 
 #[test]
-fn empty_actor_subject_and_provenance_parts_are_refused() {
+fn empty_actor_subject_and_provenance_parts_are_refused() -> Result<(), Box<dyn std::error::Error>>
+{
     let cases: [(&str, &str, &str, &str); 3] = [
         ("actor", "name", "kaya.event.actor_present", "actor.name"),
         ("subject", "id", "kaya.event.subject_present", "subject.id"),
@@ -264,48 +318,25 @@ fn empty_actor_subject_and_provenance_parts_are_refused() {
         ),
     ];
     for (owner, field, label, named) in cases {
-        let err = parse_line(&edited(|record| {
+        let Err(err) = parse_line(&edited(|record| {
             let nested = record
                 .get_mut(owner)
                 .and_then(Value::as_object_mut)
-                .expect("fixture nested object");
+                .unwrap_or_else(|| panic!("fixture nested object"));
             nested.insert(field.to_owned(), json!(""));
-        }))
-        .expect_err(&format!("empty {owner}.{field} should be refused"));
+        })) else {
+            panic!("empty {owner}.{field} should be refused");
+        };
         assert_eq!(err.label, label, "empty {owner}.{field}");
         assert!(err.message.contains(named), "{}", err.message);
     }
+    Ok(())
 }
 
 #[test]
-fn unknown_actor_kind_is_refused_naming_the_closed_set() {
-    let err = parse_line(&edited(|record| {
-        let actor = record
-            .get_mut("actor")
-            .and_then(Value::as_object_mut)
-            .expect("fixture actor");
-        actor.insert("type".to_owned(), json!("robot"));
-    }))
-    .expect_err("unknown actor kind is refused");
-    assert_eq!(err.label, "kaya.event.actor_present");
-    assert!(err.message.contains("robot"), "{}", err.message);
-    assert!(
-        err.message.contains("tool, human, agent"),
-        "{}",
-        err.message
-    );
-}
-
-#[test]
-fn non_object_line_is_refused() {
-    let err = parse_line("[]").expect_err("array line is refused");
-    assert_eq!(err.label, "kaya.event.record_object");
-}
-
-#[test]
-fn actor_kind_serializes_lowercase() {
-    let event = parse_line(&record()).expect("well-formed record parses");
-    let line = to_line(&event).expect("event data is finite");
+fn actor_kind_serializes_lowercase() -> Result<(), Box<dyn std::error::Error>> {
+    let event = parse_line(&record())?;
+    let line = to_line(&event)?;
     assert!(
         line.contains(r#""actor":{"type":"tool","name":"cargo-test"}"#),
         "{line}"
@@ -335,14 +366,14 @@ fn actor_kind_serializes_lowercase() {
         },
         artifacts: Vec::new(),
     };
-    let round_tripped =
-        parse_line(&to_line(&explicit).expect("event data is finite")).expect("agent event parses");
+    let round_tripped = parse_line(&to_line(&explicit)?)?;
     assert_eq!(round_tripped, explicit);
     assert_eq!(round_tripped.actor.r#type, ActorType::Agent);
+    Ok(())
 }
 
 #[test]
-fn new_ids_are_distinct_ulids() {
+fn new_ids_are_distinct_ulids() -> Result<(), Box<dyn std::error::Error>> {
     let first = new_id();
     let second = new_id();
     assert_eq!(first.len(), 26, "{first}");
@@ -356,58 +387,96 @@ fn new_ids_are_distinct_ulids() {
         "{first}"
     );
     assert!(!first.chars().any(|c| "ILOU".contains(c)), "{first}");
+    Ok(())
 }
 
 #[test]
-fn duplicate_top_level_key_is_refused() {
+fn duplicate_top_level_key_is_refused() -> Result<(), Box<dyn std::error::Error>> {
     let line = record().replacen(
         "\"type\":\"experiment.run.completed\"",
         "\"type\":\"experiment.run.completed\",\"type\":\"experiment.run.completed\"",
         1,
     );
-    let err = parse_line(&line).expect_err("duplicate top-level key is refused");
+    let Err(err) = parse_line(&line) else {
+        panic!("duplicate top-level key is refused");
+    };
     assert_eq!(err.label, "kaya.event.duplicate_key");
     assert!(
         err.message.contains("\"type\""),
         "message names the offending key: {}",
         err.message
     );
+    Ok(())
 }
 
 #[test]
-fn duplicate_nested_data_key_is_refused() {
-    let line = record_with(r#"{"passed":3,"passed":4}"#);
-    let err = parse_line(&line).expect_err("duplicate data key is refused");
-    assert_eq!(err.label, "kaya.event.duplicate_key");
-    assert!(
-        err.message.contains("\"passed\""),
-        "message names the offending key: {}",
-        err.message
-    );
-    assert!(
-        err.message.contains("data"),
-        "message names the object path: {}",
-        err.message
-    );
+fn duplicate_nested_data_keys_are_refused_naming_the_path() -> Result<(), Box<dyn std::error::Error>>
+{
+    let cases: [(&str, &str, &str, &str, &str); 3] = [
+        (
+            "duplicate data key",
+            r#"{"passed":3,"passed":4}"#,
+            "\"passed\"",
+            "data",
+            "object path",
+        ),
+        (
+            "escaped spelled duplicate key",
+            r#"{"pa\u0073sed":3,"passed":4}"#,
+            "\"passed\"",
+            "data",
+            "object path",
+        ),
+        (
+            "duplicate key in array element",
+            r#"{"items":[{"same":1,"same":2}]}"#,
+            "\"same\"",
+            "data.items[0]",
+            "array index",
+        ),
+    ];
+    for (name, data, key, path, path_label) in cases {
+        let Err(err) = parse_line(&record_with(data)) else {
+            panic!("{name} is refused");
+        };
+        assert_eq!(
+            err.label, "kaya.event.duplicate_key",
+            "{name} carries its label"
+        );
+        assert!(
+            err.message.contains(key),
+            "message names the offending key: {}",
+            err.message
+        );
+        assert!(
+            err.message.contains(path),
+            "message names the {path_label}: {}",
+            err.message
+        );
+    }
+    Ok(())
 }
 
 #[test]
-fn duplicate_key_deep_in_data_is_refused() {
+fn duplicate_key_deep_in_data_is_refused() -> Result<(), Box<dyn std::error::Error>> {
     let line = record_with(r#"{"nested":{"same":1,"same":2}}"#);
-    let err = parse_line(&line).expect_err("duplicate key at depth is refused");
+    let Err(err) = parse_line(&line) else {
+        panic!("duplicate key at depth is refused");
+    };
     assert_eq!(err.label, "kaya.event.duplicate_key");
     assert!(
         err.message.contains("\"same\"") && err.message.contains("data.nested"),
         "message names key and path: {}",
         err.message
     );
+    Ok(())
 }
 
 #[test]
-fn escaped_key_lookalike_is_not_a_duplicate() {
+fn escaped_key_lookalike_is_not_a_duplicate() -> Result<(), Box<dyn std::error::Error>> {
     // The JSON text "a\n" is the key "a" followed by a newline, not "a".
     let line = record_with(r#"{"a":"one","a\n":"two"}"#);
-    let event = parse_line(&line).expect("escaped-key lookalike parses");
+    let event = parse_line(&line)?;
     assert_eq!(
         event.data.get("a"),
         Some(&json!("one")),
@@ -418,10 +487,11 @@ fn escaped_key_lookalike_is_not_a_duplicate() {
         Some(&json!("two")),
         "the newline-suffixed key is distinct, not a duplicate"
     );
+    Ok(())
 }
 
 #[test]
-fn non_finite_floats_cannot_reach_a_write() {
+fn non_finite_floats_cannot_reach_a_write() -> Result<(), Box<dyn std::error::Error>> {
     // serde_json's `Value` cannot carry NaN or an infinity: `Number::from_f64`
     // refuses them, `json!` collapses them to null before any write can see
     // them, and the nearest JSON text spelling is refused at parse. The
@@ -430,15 +500,18 @@ fn non_finite_floats_cannot_reach_a_write() {
     // feature); today the parse side holds the boundary.
     assert_eq!(serde_json::Number::from_f64(f64::NAN), None);
     let line = record_with(r#"{"ratio": 1e999}"#);
-    let err = parse_line(&line).expect_err("overflowing float literal is refused");
+    let Err(err) = parse_line(&line) else {
+        panic!("overflowing float literal is refused");
+    };
     assert_eq!(err.label, "kaya.event.json");
+    Ok(())
 }
 
 #[test]
-fn finite_float_data_round_trips_stably() {
+fn finite_float_data_round_trips_stably() -> Result<(), Box<dyn std::error::Error>> {
     let line = record_with(r#"{"big":1e300,"ratio":0.3333333333333333}"#);
-    let event = parse_line(&line).expect("finite float data parses");
-    let canonical = to_line(&event).expect("event data is finite");
+    let event = parse_line(&line)?;
+    let canonical = to_line(&event)?;
     // serde_json's shortest round-trip (ryu) representation is unchanged
     // by a parse/serialize cycle.
     assert!(
@@ -446,43 +519,7 @@ fn finite_float_data_round_trips_stably() {
             && canonical.contains(r#""big":1e+300"#),
         "finite floats keep their shortest representation: {canonical}"
     );
-    let again = to_line(&parse_line(&canonical).expect("canonical line parses"))
-        .expect("event data is finite");
+    let again = to_line(&parse_line(&canonical)?)?;
     assert_eq!(again, canonical, "serialization is idempotent");
-}
-
-#[test]
-fn escaped_spelled_duplicate_key_is_refused() {
-    // One occurrence of the key is spelled with an escape sequence; the
-    // decoded keys are equal, so the line must still be refused.
-    let line = record_with(r#"{"pa\u0073sed":3,"passed":4}"#);
-    let err = parse_line(&line).expect_err("escaped duplicate key is refused");
-    assert_eq!(err.label, "kaya.event.duplicate_key");
-    assert!(
-        err.message.contains("\"passed\""),
-        "message names the offending key: {}",
-        err.message
-    );
-    assert!(
-        err.message.contains("data"),
-        "message names the object path: {}",
-        err.message
-    );
-}
-
-#[test]
-fn duplicate_key_inside_array_element_names_the_index() {
-    let line = record_with(r#"{"items":[{"same":1,"same":2}]}"#);
-    let err = parse_line(&line).expect_err("duplicate key in array element is refused");
-    assert_eq!(err.label, "kaya.event.duplicate_key");
-    assert!(
-        err.message.contains("\"same\""),
-        "message names the offending key: {}",
-        err.message
-    );
-    assert!(
-        err.message.contains("data.items[0]"),
-        "message names the array index: {}",
-        err.message
-    );
+    Ok(())
 }

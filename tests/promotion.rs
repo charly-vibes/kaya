@@ -14,18 +14,6 @@ fn actor(r#type: ActorType, name: &str) -> Actor {
     }
 }
 
-fn tool() -> Actor {
-    actor(ActorType::Tool, "cargo-test")
-}
-
-fn agent() -> Actor {
-    actor(ActorType::Agent, "analysis-agent")
-}
-
-fn human(name: &str) -> Actor {
-    actor(ActorType::Human, name)
-}
-
 fn event(event_type: &str, actor: Actor, data: serde_json::Value) -> Event {
     Event {
         id: kaya::event::new_id(),
@@ -59,34 +47,35 @@ fn make_assertion(id: &str, status: Status, cited: usize) -> Assertion {
 }
 
 #[test]
-fn tool_cannot_propose() {
-    let error = propose(
-        &tool(),
+fn tool_cannot_propose() -> Result<(), Box<dyn std::error::Error>> {
+    let Err(error) = propose(
+        &actor(ActorType::Tool, "cargo-test"),
         "the counts contradict H-001",
         &["ev-1".to_string()],
-    )
-    .expect_err("tool assertions are not admissible");
+    ) else {
+        panic!("tool assertions are not admissible");
+    };
     assert_eq!(error.label, "kaya.promotion.tools_emit_events_only");
     assert!(
         error.message.contains("events only"),
         "refusal names the tool-writable categories: {}",
         error.message
     );
+    Ok(())
 }
 
 #[test]
-fn agent_assertion_lands_proposed_and_machine_flagged() {
+fn agent_assertion_lands_proposed_and_machine_flagged() -> Result<(), Box<dyn std::error::Error>> {
     let recorded = propose(
-        &agent(),
+        &actor(ActorType::Agent, "analysis-agent"),
         "this result contradicts H-001",
         &["ev-7".to_string()],
-    )
-    .expect("agents may propose");
+    )?;
     assert_eq!(recorded.r#type, "promotion.assertion.recorded");
     assert_eq!(recorded.data["status"], "proposed");
     assert_eq!(recorded.data["machine_proposed"].as_bool(), Some(true));
 
-    let state = PromotionState::from_events(&[recorded]).expect("a well-formed proposal replays");
+    let state = PromotionState::from_events(&[recorded])?;
     assert_eq!(state.pending_count(), 1);
     assert_eq!(state.assertions.len(), 1);
     let assertion = &state.assertions[0];
@@ -101,34 +90,42 @@ fn agent_assertion_lands_proposed_and_machine_flagged() {
             .all(|assertion| assertion.status != Status::Established),
         "an agent proposal never becomes a conclusion"
     );
+    Ok(())
 }
 
 #[test]
-fn human_assertion_lands_proposed_with_author_and_event_references() {
+fn human_assertion_lands_proposed_with_author_and_event_references()
+-> Result<(), Box<dyn std::error::Error>> {
     let recorded = propose(
-        &human("alice"),
+        &actor(ActorType::Human, "alice"),
         "this result contradicts H-001",
         &["ev-1".to_string()],
-    )
-    .expect("humans may propose");
+    )?;
     assert_eq!(recorded.r#type, "promotion.assertion.recorded");
     assert_eq!(recorded.data["status"], "proposed");
     assert_eq!(recorded.data["event_ids"], json!(["ev-1"]));
     assert_eq!(recorded.data["machine_proposed"].as_bool(), Some(false));
 
-    let state = PromotionState::from_events(&[recorded]).expect("a proposal replays");
+    let state = PromotionState::from_events(&[recorded])?;
     let assertion = &state.assertions[0];
     assert_eq!(assertion.status, Status::Proposed);
     assert_eq!(assertion.author, "alice");
     assert_eq!(assertion.event_ids, vec!["ev-1".to_string()]);
+    Ok(())
 }
 
 #[test]
-fn approval_requires_human_and_records_provenance() {
-    let recorded = propose(&agent(), "counts fell", &["ev-1".to_string()]).expect("agent proposes");
+fn approval_requires_human_and_records_provenance() -> Result<(), Box<dyn std::error::Error>> {
+    let recorded = propose(
+        &actor(ActorType::Agent, "analysis-agent"),
+        "counts fell",
+        &["ev-1".to_string()],
+    )?;
     let assertion_id = recorded.subject.id.clone();
 
-    let refused = approve(&agent(), &assertion_id).expect_err("agents cannot approve");
+    let Err(refused) = approve(&actor(ActorType::Agent, "analysis-agent"), &assertion_id) else {
+        panic!("agents cannot approve");
+    };
     assert_eq!(refused.label, "kaya.promotion.approval_required");
     assert!(
         refused.message.contains("human"),
@@ -136,132 +133,165 @@ fn approval_requires_human_and_records_provenance() {
         refused.message
     );
 
-    let promotion = approve(&human("alice"), &assertion_id).expect("humans approve");
+    let promotion = approve(&actor(ActorType::Human, "alice"), &assertion_id)?;
     assert_eq!(promotion.r#type, "promotion.conclusion.established");
     assert_eq!(promotion.data["assertion"], assertion_id);
     assert_eq!(promotion.data["approver"], "alice");
 
     let events = vec![recorded, promotion];
-    let state = PromotionState::from_events(&events).expect("approval replays");
+    let state = PromotionState::from_events(&events)?;
     assert_eq!(
         state.displayed_status(&assertion_id),
         Some(Status::Established)
     );
     assert_eq!(state.pending_count(), 0);
+    Ok(())
 }
 
 #[test]
-fn unapproved_conclusion_is_refused() {
-    let recorded =
-        propose(&human("alice"), "counts fell", &["ev-1".to_string()]).expect("human proposes");
+fn unapproved_conclusion_is_refused() -> Result<(), Box<dyn std::error::Error>> {
+    let recorded = propose(
+        &actor(ActorType::Human, "alice"),
+        "counts fell",
+        &["ev-1".to_string()],
+    )?;
     let assertion_id = recorded.subject.id.clone();
     let forged = event(
         "promotion.conclusion.established",
-        agent(),
+        actor(ActorType::Agent, "analysis-agent"),
         json!({"assertion": assertion_id, "approver": "analysis-agent"}),
     );
 
-    let error = PromotionState::from_events(&[recorded, forged])
-        .expect_err("non-human promotion events are refused");
+    let Err(error) = PromotionState::from_events(&[recorded, forged]) else {
+        panic!("non-human promotion events are refused");
+    };
     assert_eq!(error.label, "kaya.promotion.approval_required");
     assert!(
         error.message.contains("human"),
         "refusal names the missing approval: {}",
         error.message
     );
+    Ok(())
 }
 
 #[test]
-fn approval_provenance_is_required() {
-    let recorded =
-        propose(&human("alice"), "counts fell", &["ev-1".to_string()]).expect("human proposes");
+fn approval_provenance_is_required() -> Result<(), Box<dyn std::error::Error>> {
+    let recorded = propose(
+        &actor(ActorType::Human, "alice"),
+        "counts fell",
+        &["ev-1".to_string()],
+    )?;
     let assertion_id = recorded.subject.id.clone();
     let forged = event(
         "promotion.conclusion.established",
-        human("alice"),
+        actor(ActorType::Human, "alice"),
         json!({"assertion": assertion_id}),
     );
 
-    let error = PromotionState::from_events(&[recorded, forged])
-        .expect_err("promotion without an approver is refused");
+    let Err(error) = PromotionState::from_events(&[recorded, forged]) else {
+        panic!("promotion without an approver is refused");
+    };
     assert_eq!(error.label, "kaya.promotion.approval_provenance");
+    Ok(())
 }
 
 #[test]
-fn proposal_requires_a_named_actor() {
-    let error = propose(&human("   "), "counts fell", &["ev-1".to_string()])
-        .expect_err("a blank author is refused");
+fn proposal_requires_a_named_actor() -> Result<(), Box<dyn std::error::Error>> {
+    let Err(error) = propose(
+        &actor(ActorType::Human, "   "),
+        "counts fell",
+        &["ev-1".to_string()],
+    ) else {
+        panic!("a blank author is refused");
+    };
     assert_eq!(error.label, "kaya.promotion.actor_required");
     assert!(
         error.message.contains("actor"),
         "refusal names the missing actor: {}",
         error.message
     );
+    Ok(())
 }
 
 #[test]
-fn approval_requires_a_named_actor() {
-    let recorded = propose(&agent(), "counts fell", &["ev-1".to_string()]).expect("agent proposes");
+fn approval_requires_a_named_actor() -> Result<(), Box<dyn std::error::Error>> {
+    let recorded = propose(
+        &actor(ActorType::Agent, "analysis-agent"),
+        "counts fell",
+        &["ev-1".to_string()],
+    )?;
     let assertion_id = recorded.subject.id.clone();
 
-    let error =
-        approve(&human(" \t "), &assertion_id).expect_err("a blank approver name is refused");
+    let Err(error) = approve(&actor(ActorType::Human, " \t "), &assertion_id) else {
+        panic!("a blank approver name is refused");
+    };
     assert_eq!(error.label, "kaya.promotion.actor_required");
     assert!(
         error.message.contains("actor"),
         "refusal names the missing actor: {}",
         error.message
     );
+    Ok(())
 }
 
 #[test]
-fn challenge_requires_counter_evidence() {
-    let error = challenge(&agent(), "assertion-1", &[])
-        .expect_err("a challenge without counter evidence is refused");
-    assert_eq!(error.label, "kaya.promotion.challenge_evidence");
-    assert!(
-        error.message.contains("counter evidence"),
-        "refusal names the missing counter evidence: {}",
-        error.message
-    );
+fn challenge_refusals_cover_counter_evidence_and_authorship()
+-> Result<(), Box<dyn std::error::Error>> {
+    let cases: [(&str, &Actor, &[&str], &str, &str); 3] = [
+        (
+            "no counter evidence",
+            &actor(ActorType::Agent, "analysis-agent"),
+            &[],
+            "kaya.promotion.challenge_evidence",
+            "counter evidence",
+        ),
+        (
+            "blank counter id",
+            &actor(ActorType::Agent, "analysis-agent"),
+            &["ev-2", " \t "],
+            "kaya.promotion.challenge_evidence",
+            "counter-event id",
+        ),
+        (
+            "blank author",
+            &actor(ActorType::Human, "   "),
+            &["ev-2"],
+            "kaya.promotion.actor_required",
+            "actor",
+        ),
+    ];
+
+    for (name, actor, counter_ids, label, needle) in cases {
+        let counter_events: Vec<String> = counter_ids.iter().map(|id| id.to_string()).collect();
+        let Err(error) = challenge(actor, "assertion-1", &counter_events) else {
+            panic!("{name} must be refused");
+        };
+
+        assert_eq!(error.label, label, "{name} carries its label: {label}");
+        assert!(
+            error.message.contains(needle),
+            "{name} names the missing {needle}: {}",
+            error.message
+        );
+    }
+    Ok(())
 }
 
 #[test]
-fn challenge_rejects_blank_counter_ids() {
-    let error = challenge(
-        &agent(),
-        "assertion-1",
-        &["ev-2".to_string(), " \t ".to_string()],
-    )
-    .expect_err("a blank counter-event id is refused");
-    assert_eq!(error.label, "kaya.promotion.challenge_evidence");
-    assert!(
-        error.message.contains("counter-event id"),
-        "refusal names the missing counter evidence: {}",
-        error.message
-    );
-}
-
-#[test]
-fn challenge_requires_a_named_actor() {
-    let error = challenge(&human("   "), "assertion-1", &["ev-2".to_string()])
-        .expect_err("a blank challenge author is refused");
-    assert_eq!(error.label, "kaya.promotion.actor_required");
-    assert!(
-        error.message.contains("actor"),
-        "refusal names the missing actor: {}",
-        error.message
-    );
-}
-
-#[test]
-fn challenge_demotes_displayed_status_without_deleting_the_record() {
-    let recorded = propose(&human("alice"), "H-001 is falsified", &["ev-1".to_string()])
-        .expect("human proposes");
+fn challenge_demotes_displayed_status_without_deleting_the_record()
+-> Result<(), Box<dyn std::error::Error>> {
+    let recorded = propose(
+        &actor(ActorType::Human, "alice"),
+        "H-001 is falsified",
+        &["ev-1".to_string()],
+    )?;
     let assertion_id = recorded.subject.id.clone();
-    let established = approve(&human("alice"), &assertion_id).expect("human approves");
-    let counter = challenge(&agent(), &assertion_id, &["ev-2".to_string()])
-        .expect("counter-assertions attach");
+    let established = approve(&actor(ActorType::Human, "alice"), &assertion_id)?;
+    let counter = challenge(
+        &actor(ActorType::Agent, "analysis-agent"),
+        &assertion_id,
+        &["ev-2".to_string()],
+    )?;
 
     assert_eq!(counter.r#type, "promotion.conclusion.challenged");
     assert_eq!(counter.data["conclusion"], assertion_id);
@@ -269,7 +299,7 @@ fn challenge_demotes_displayed_status_without_deleting_the_record() {
 
     let ledger = vec![recorded.clone(), established.clone(), counter];
     let before = ledger.clone();
-    let state = PromotionState::from_events(&ledger).expect("challenge replays");
+    let state = PromotionState::from_events(&ledger)?;
     assert_eq!(
         state.displayed_status(&assertion_id),
         Some(Status::Challenged)
@@ -277,40 +307,66 @@ fn challenge_demotes_displayed_status_without_deleting_the_record() {
     assert_eq!(ledger, before, "the original records stay byte-intact");
     assert_eq!(ledger[0], recorded);
     assert_eq!(ledger[1], established);
+    Ok(())
 }
 
 #[test]
-fn challenge_requires_an_established_conclusion() {
-    let recorded =
-        propose(&human("alice"), "maybe", &["ev-1".to_string()]).expect("human proposes");
+fn challenge_requires_an_established_conclusion() -> Result<(), Box<dyn std::error::Error>> {
+    let recorded = propose(
+        &actor(ActorType::Human, "alice"),
+        "maybe",
+        &["ev-1".to_string()],
+    )?;
     let assertion_id = recorded.subject.id.clone();
-    let counter = challenge(&human("alice"), &assertion_id, &["ev-2".to_string()])
-        .expect("a challenge event can be emitted");
+    let counter = challenge(
+        &actor(ActorType::Human, "alice"),
+        &assertion_id,
+        &["ev-2".to_string()],
+    )?;
 
-    let error = PromotionState::from_events(&[recorded, counter])
-        .expect_err("proposals cannot be challenged");
+    let Err(error) = PromotionState::from_events(&[recorded, counter]) else {
+        panic!("proposals cannot be challenged");
+    };
     assert_eq!(error.label, "kaya.promotion.challenge_target");
+    Ok(())
 }
 
 #[test]
-fn tools_cannot_challenge() {
-    let error = challenge(&tool(), "assertion-1", &["ev-2".to_string()])
-        .expect_err("tools do not run promotion commands");
+fn tools_cannot_challenge() -> Result<(), Box<dyn std::error::Error>> {
+    let Err(error) = challenge(
+        &actor(ActorType::Tool, "cargo-test"),
+        "assertion-1",
+        &["ev-2".to_string()],
+    ) else {
+        panic!("tools do not run promotion commands");
+    };
     assert_eq!(error.label, "kaya.promotion.tools_emit_events_only");
+    Ok(())
 }
 
 #[test]
-fn from_events_replays_state_in_order() {
-    let first = propose(&human("alice"), "first", &["ev-1".to_string()]).expect("proposal");
+fn from_events_replays_state_in_order() -> Result<(), Box<dyn std::error::Error>> {
+    let first = propose(
+        &actor(ActorType::Human, "alice"),
+        "first",
+        &["ev-1".to_string()],
+    )?;
     let first_id = first.subject.id.clone();
-    let second = propose(&agent(), "second", &["ev-2".to_string()]).expect("proposal");
+    let second = propose(
+        &actor(ActorType::Agent, "analysis-agent"),
+        "second",
+        &["ev-2".to_string()],
+    )?;
     let second_id = second.subject.id.clone();
-    let established = approve(&human("alice"), &first_id).expect("approval");
-    let demoted = challenge(&human("bob"), &first_id, &["ev-3".to_string()]).expect("challenge");
-    let resolved = approve(&human("alice"), &first_id).expect("resolution approval");
+    let established = approve(&actor(ActorType::Human, "alice"), &first_id)?;
+    let demoted = challenge(
+        &actor(ActorType::Human, "bob"),
+        &first_id,
+        &["ev-3".to_string()],
+    )?;
+    let resolved = approve(&actor(ActorType::Human, "alice"), &first_id)?;
 
-    let state = PromotionState::from_events(&[first, second, established, demoted, resolved])
-        .expect("replay");
+    let state = PromotionState::from_events(&[first, second, established, demoted, resolved])?;
     assert_eq!(
         state.displayed_status(&first_id),
         Some(Status::Established),
@@ -322,10 +378,11 @@ fn from_events_replays_state_in_order() {
         "an unapproved proposal remains proposed"
     );
     assert_eq!(state.pending_count(), 1);
+    Ok(())
 }
 
 #[test]
-fn cap_proposals_ranks_then_caps_at_budget() {
+fn cap_proposals_ranks_then_caps_at_budget() -> Result<(), Box<dyn std::error::Error>> {
     let assertions = vec![
         make_assertion("a", Status::Proposed, 1),
         make_assertion("b", Status::Proposed, 3),
@@ -343,49 +400,60 @@ fn cap_proposals_ranks_then_caps_at_budget() {
 
     assert!(cap_proposals(&assertions, 0).is_empty());
     assert_eq!(cap_proposals(&assertions, 10).len(), 4);
+    Ok(())
 }
 
 #[test]
-fn proposals_never_expire_or_settle_silently() {
-    let recorded = propose(&agent(), "still proposed", &["ev-1".to_string()]).expect("proposal");
+fn proposals_never_expire_or_settle_silently() -> Result<(), Box<dyn std::error::Error>> {
+    let recorded = propose(
+        &actor(ActorType::Agent, "analysis-agent"),
+        "still proposed",
+        &["ev-1".to_string()],
+    )?;
     let events = vec![recorded];
-    let first = PromotionState::from_events(&events).expect("replay");
-    let again = PromotionState::from_events(&events).expect("replay");
+    let first = PromotionState::from_events(&events)?;
+    let again = PromotionState::from_events(&events)?;
     assert_eq!(first, again);
     assert_eq!(first.pending_count(), 1);
     assert_eq!(first.assertions[0].status, Status::Proposed);
     let capped = cap_proposals(&first.assertions, 1);
     assert_eq!(capped.len(), 1);
     assert_eq!(first.assertions[0].status, Status::Proposed);
+    Ok(())
 }
 
 #[test]
-fn epistemic_categories_are_closed() {
+fn epistemic_categories_are_closed() -> Result<(), Box<dyn std::error::Error>> {
     let foreign = event(
         "observation.recorded",
-        tool(),
+        actor(ActorType::Tool, "cargo-test"),
         json!({"category": "opinion", "note": "not an epistemic category"}),
     );
-    let error =
-        PromotionState::from_events(&[foreign]).expect_err("foreign categories are refused");
+    let Err(error) = PromotionState::from_events(&[foreign]) else {
+        panic!("foreign categories are refused");
+    };
     assert_eq!(error.label, "kaya.promotion.category_closed");
     assert!(
         error.message.contains("event, assertion, conclusion"),
         "refusal names the closed categories: {}",
         error.message
     );
+    Ok(())
 }
 
 #[test]
-fn proposal_channel_requires_status_author_and_event_references() {
+fn proposal_channel_requires_status_author_and_event_references()
+-> Result<(), Box<dyn std::error::Error>> {
     let malformed = event(
         "promotion.assertion.recorded",
-        human("alice"),
+        actor(ActorType::Human, "alice"),
         json!({"text": "missing the channel fields"}),
     );
-    let error =
-        PromotionState::from_events(&[malformed]).expect_err("an incomplete proposal is refused");
+    let Err(error) = PromotionState::from_events(&[malformed]) else {
+        panic!("an incomplete proposal is refused");
+    };
     assert_eq!(error.label, "kaya.promotion.proposal_channel");
     assert!(error.message.contains("status"));
     assert!(error.message.contains("event_ids"));
+    Ok(())
 }

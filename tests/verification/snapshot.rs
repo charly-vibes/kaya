@@ -12,52 +12,64 @@ pub(crate) struct TreeSnapshot {
     files: BTreeMap<PathBuf, String>,
 }
 
-pub(crate) fn snapshot_tree(root: &Path) -> TreeSnapshot {
+pub(crate) fn snapshot_tree(root: &Path) -> Result<TreeSnapshot, Box<dyn std::error::Error>> {
     let mut snapshot = TreeSnapshot {
         directories: BTreeSet::new(),
         files: BTreeMap::new(),
     };
-    collect_tree(root, root, &mut snapshot);
-    snapshot
+    collect_tree(root, root, &mut snapshot)?;
+    Ok(snapshot)
 }
 
-fn collect_tree(root: &Path, dir: &Path, snapshot: &mut TreeSnapshot) {
-    let entries = fs::read_dir(dir).unwrap_or_else(|err| panic!("read {}: {err}", dir.display()));
+fn collect_tree(
+    root: &Path,
+    dir: &Path,
+    snapshot: &mut TreeSnapshot,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let entries = fs::read_dir(dir)?;
     for entry in entries {
-        let entry = entry.unwrap_or_else(|err| panic!("read an entry of {}: {err}", dir.display()));
-        collect_entry(root, entry, snapshot);
+        let entry = entry?;
+        collect_entry(root, entry, snapshot)?;
     }
+    Ok(())
 }
 
 /// Add one tree entry: directories recurse, files record their digest.
-fn collect_entry(root: &Path, entry: std::fs::DirEntry, snapshot: &mut TreeSnapshot) {
+fn collect_entry(
+    root: &Path,
+    entry: std::fs::DirEntry,
+    snapshot: &mut TreeSnapshot,
+) -> Result<(), Box<dyn std::error::Error>> {
     let path = entry.path();
-    let file_type = entry.file_type().expect("tree entry type");
-    let relative = path
-        .strip_prefix(root)
-        .expect("path below the fixture root")
-        .to_path_buf();
+    let file_type = entry.file_type()?;
+    let relative = path.strip_prefix(root)?.to_path_buf();
     if file_type.is_dir() {
         snapshot.directories.insert(relative);
-        collect_tree(root, &path, snapshot);
-        return;
+        collect_tree(root, &path, snapshot)?;
+        return Ok(());
     }
     if file_type.is_file() {
-        record_file(&path, relative, snapshot);
+        record_file(&path, relative, snapshot)?;
     }
+    Ok(())
 }
 
 /// Record one regular file's digest, skipping git's transient lock files:
 /// auto-maintenance creates and removes them without any check involvement.
-fn record_file(path: &Path, relative: PathBuf, snapshot: &mut TreeSnapshot) {
+fn record_file(
+    path: &Path,
+    relative: PathBuf,
+    snapshot: &mut TreeSnapshot,
+) -> Result<(), Box<dyn std::error::Error>> {
     if path
         .extension()
         .is_some_and(|extension| extension == "lock")
     {
-        return;
+        return Ok(());
     }
-    let bytes = fs::read(path).unwrap_or_else(|err| panic!("read {}: {err}", path.display()));
+    let bytes = fs::read(path)?;
     snapshot.files.insert(relative, sha256_hex(&bytes));
+    Ok(())
 }
 
 pub(crate) fn assert_tree_unchanged(before: &TreeSnapshot, after: &TreeSnapshot) {

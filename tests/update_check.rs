@@ -31,13 +31,12 @@ const NOISE_VARS: &[&str] = &[
 
 /// Seed the genesis update-check cache with `latest` and return a command
 /// builder whose cache root is a private tempdir.
-fn seeded(latest: &str) -> (TempDir, Command) {
-    let dir = tempfile::tempdir().unwrap();
+fn seeded(latest: &str) -> Result<(TempDir, Command), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
     let update_dir = dir.path().join("genesis").join("update-check");
-    fs::create_dir_all(&update_dir).unwrap();
+    fs::create_dir_all(&update_dir)?;
     let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
+        .duration_since(std::time::UNIX_EPOCH)?
         .as_secs();
     fs::write(
         update_dir.join(format!("{CRATE}.json")),
@@ -48,26 +47,25 @@ fn seeded(latest: &str) -> (TempDir, Command) {
             "ttl_secs": TTL,
         })
         .to_string(),
-    )
-    .unwrap();
-    let mut command = Command::cargo_bin("kaya").expect("kaya binary is built");
+    )?;
+    let mut command = Command::cargo_bin("kaya")?;
     command.current_dir(dir.path());
     for var in NOISE_VARS {
         command.env_remove(var);
     }
     command.env("XDG_CACHE_HOME", dir.path());
-    (dir, command)
+    Ok((dir, command))
 }
 
 /// The plainest command whose stdout envelope is deterministic.
-fn probe(command: &mut Command) -> Output {
-    command.args(["init"]).output().expect("kaya runs")
+fn probe(command: &mut Command) -> Result<Output, Box<dyn std::error::Error>> {
+    Ok(command.args(["init"]).output()?)
 }
 
 #[test]
-fn update_notice_names_the_newer_release_on_stderr() {
-    let (_dir, mut command) = seeded(NEWER);
-    let output = probe(&mut command);
+fn update_notice_names_the_newer_release_on_stderr() -> Result<(), Box<dyn std::error::Error>> {
+    let (_dir, mut command) = seeded(NEWER)?;
+    let output = probe(&mut command)?;
     assert!(output.status.success(), "status still succeeds");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -79,44 +77,50 @@ fn update_notice_names_the_newer_release_on_stderr() {
         1,
         "exactly one notice line: {stderr:?}"
     );
+
+    Ok(())
 }
 
 #[test]
-fn stdout_is_byte_identical_with_and_without_the_check() {
-    let (_checked, mut without_cache) = seeded(NEWER);
+fn stdout_is_byte_identical_with_and_without_the_check() -> Result<(), Box<dyn std::error::Error>> {
+    let (_checked, mut without_cache) = seeded(NEWER)?;
     // A CI environment is the mechanism's own disable switch: the check
     // never runs, so this run's stdout is the untouched baseline.
     without_cache.env("CI", "1");
-    let baseline = probe(&mut without_cache);
+    let baseline = probe(&mut without_cache)?;
 
-    let (_dir, mut checked) = seeded(NEWER);
-    let noticed = probe(&mut checked);
+    let (_dir, mut checked) = seeded(NEWER)?;
+    let noticed = probe(&mut checked)?;
 
     assert_eq!(
         noticed.stdout, baseline.stdout,
         "the notice never touches the stdout envelope bytes"
     );
     assert_eq!(noticed.status.code(), baseline.status.code());
+
+    Ok(())
 }
 
 #[test]
-fn opt_out_via_kaya_update_check_zero() {
-    let (_dir, mut command) = seeded(NEWER);
+fn opt_out_via_kaya_update_check_zero() -> Result<(), Box<dyn std::error::Error>> {
+    let (_dir, mut command) = seeded(NEWER)?;
     command.env("KAYA_UPDATE_CHECK", "0");
-    let output = probe(&mut command);
+    let output = probe(&mut command)?;
     assert!(output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
         !stderr.contains(NEWER),
         "the opt-out suppresses the notice: {stderr:?}"
     );
+
+    Ok(())
 }
 
 #[test]
-fn current_version_cache_stays_silent() {
+fn current_version_cache_stays_silent() -> Result<(), Box<dyn std::error::Error>> {
     let version = env!("CARGO_PKG_VERSION");
-    let (_dir, mut command) = seeded(version);
-    let output = probe(&mut command);
+    let (_dir, mut command) = seeded(version)?;
+    let output = probe(&mut command)?;
     assert!(output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -125,4 +129,6 @@ fn current_version_cache_stays_silent() {
     );
     let envelope = parse_envelope(&output);
     assert_eq!(envelope["ok"], serde_json::json!(true));
+
+    Ok(())
 }
