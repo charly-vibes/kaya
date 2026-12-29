@@ -1,7 +1,7 @@
 tool_version = "0.12.3"
 
 id = "the-envelope-mirrors-the-report-fields"
-description = ""
+description = "nine-key shipped contract re-bound by add-review-hierarchy envelope v2: this test now asserts the extended 14-key data object (document, nine shipped names, paragraphs, findings, suggestions, divergence)"
 archetype = "PF"
 status = "active"
 superseded_by = ""

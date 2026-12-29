@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "the-shipped-metrics-are-unchanged-by-the-hierarchy"
+description = "crate pin of the shipped thirteen-word Spanish document values; the CLI shipped-values pin lives in tests/review.rs envelope_mirrors_report_fields"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "shipped_metrics_unchanged"}]

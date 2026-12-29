@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "without-punctuation-or-conjunctions-every-gap-is-a-candidate"
+description = "crate pin of the fall-through candidate set"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "without_punctuation_or_conjunctions_every_gap_is_a_candidate"}]

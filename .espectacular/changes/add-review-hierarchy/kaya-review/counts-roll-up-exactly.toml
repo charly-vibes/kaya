@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "counts-roll-up-exactly"
+description = "crate pin of document/paragraph/sentence count rollups"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "counts_roll_up_exactly"}]

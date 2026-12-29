@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "negations-are-named"
+description = "crate pin of the negative-indirect list"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "negations_are_named"}]

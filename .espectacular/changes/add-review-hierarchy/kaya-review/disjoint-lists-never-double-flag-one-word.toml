@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "disjoint-lists-never-double-flag-one-word"
+description = "crate pin of qualifier versus intensifier disjointness"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "disjoint_lists_never_double_flag"}]

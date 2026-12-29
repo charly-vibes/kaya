@@ -22,6 +22,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The analysis core ships as the standalone `kaya-review` crate (workspace
   member, zero dependencies), wasm-portable — `just wasm-check` gates
   `wasm32-unknown-unknown` in CI.
+- `add-review-hierarchy`: the review report grows a paragraph hierarchy and
+  a nine-check battery. Blank-line paragraphs (collapsed fences included)
+  each carry the shipped count metrics, a level-local grade, and their
+  sentences; sentences report raw and clamped grades and the formula's own
+  drivers (`letters_per_word`, `words_per_sentence`, `dominant`). Nine
+  sentence checks emit findings — `adverb`, `qualifier`, `intensifier`,
+  `weak-verb`, `filler`, `hidden-action`, `negative-indirect`,
+  `complex-word`, `passive-voice` — as one flat list ordered by paragraph,
+  sentence, word, then kind, referenced from each sentence. Mechanical
+  suggestions propose a `split-sentence` gap (punctuation first, then
+  conjunctions) only when it strictly lowers the worse half's grade, and
+  `simplify-word` names 5+ letter words longest-first when
+  `letters_per_word` dominates. A clear document averaging out a hard
+  paragraph carries a `divergence` note naming the offending paragraphs.
+
+### Changed
+
+- **Breaking:** the `kaya review` JSON envelope's data object grows from
+  nine keys to fourteen — `document` and the nine shipped metric names are
+  joined by `paragraphs`, `findings`, `suggestions`, and `divergence`.
+  The shipped metrics' meanings and values are unchanged.
 
 ## [0.4.2] - 2026-12-15
 

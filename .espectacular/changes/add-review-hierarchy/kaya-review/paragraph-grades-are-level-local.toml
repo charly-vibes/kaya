@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "paragraph-grades-are-level-local"
+description = "crate pin of level-local grading versus the whole-prose document grade"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "paragraph_grades_are_level_local"}]

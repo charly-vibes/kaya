@@ -91,9 +91,40 @@ kaya check         # → exit 0: projections match the ledger; 1: violations
 | `kaya explain` | Explain publication omissions + unblock paths | debugging output |
 | `kaya doctest` | Run declared doctest contracts, record one fact | contract verification |
 | `kaya disposition` | Record a human disposition for one impacted record | closing an impact |
-| `kaya review <document>` | Analyze one markdown/text document: ARI grade, rank band, per-sentence hard/very-hard tiers (`--language auto\|en\|es`) | assessing prose quality |
+| `kaya review <document>` | Analyze one markdown/text document: ARI grade, rank band, per-sentence hard/very-hard tiers, paragraph hierarchy, findings and mechanical suggestions (`--language auto\|en\|es`) | assessing prose quality |
 
 The analysis core lives in the standalone `kaya-review` crate (workspace member, zero dependencies) and is wasm-portable: `just wasm-check` proves `wasm32-unknown-unknown` compiles in CI.
+
+Beyond the shipped document metrics, the report carries a hierarchy and a
+nine-check battery, all deterministic:
+
+- **Paragraphs and sentences** — blank-line paragraphs each report their own
+  counts and a level-local grade; sentences report raw and clamped grades
+  (`clamped` when a negative raw score clamps to 0) and the formula's own
+  drivers (`letters_per_word`, `words_per_sentence`, `dominant`).
+  Document counts keep the whole-prose semantics and roll up through
+  paragraphs to sentences.
+- **Nine checks per sentence** — `adverb` (ly-words, with exceptions like
+  `only`/`early`), `qualifier` and `intensifier` (disjoint word lists),
+  `weak-verb`, `filler` (two-token openers like "there is", named by their
+  first token), `hidden-action` (tion/ment/ance/ence/ity, 6+ letters),
+  `negative-indirect` (negation words), `complex-word` (4+ syllables via
+  vowel groups minus silent e), and `passive-voice` (be-verb plus an -ed
+  or irregular participle within two tokens). Findings are one flat list
+  ordered by paragraph, sentence, word, then kind; each sentence
+  references the flat indices belonging to it.
+- **Mechanical suggestions** — for a flagged sentence, `split-sentence`
+  proposes one gap (punctuation first, then conjunctions) that strictly
+  lowers the worse half's grade, and `simplify-word` names each 5+ letter
+  word longest-first when `letters_per_word` dominates. No replacements
+  are suggested.
+- **Divergence note** — when a clear document (grade 9 or lower) averages
+  out a hard paragraph (grade 10+), `divergence` names the offending
+  paragraph indices and grades; absent otherwise.
+
+**Breaking:** the JSON envelope's data object grows from nine keys to
+fourteen — `document` plus the nine shipped metrics, now joined by
+`paragraphs`, `findings`, `suggestions`, and `divergence`.
 
 ## Status
 

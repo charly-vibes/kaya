@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "no-improving-candidate-emits-nothing"
+description = "crate pin of the strict-improvement gate"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "no_improving_candidate_emits_nothing"}]

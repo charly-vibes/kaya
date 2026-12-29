@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "concordance-carries-no-note"
+description = "same crate test covers the same-side-of-boundary case"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "divergence_note_present_and_absent"}]

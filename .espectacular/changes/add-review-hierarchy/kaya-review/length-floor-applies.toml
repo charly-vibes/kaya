@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "length-floor-applies"
+description = "crate pin of the hidden-action length floor"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "hidden_action_length_floor"}]

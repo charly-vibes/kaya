@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "filler-sequences-are-named-by-their-first-token"
+description = "crate pin of filler pair detection"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "filler_sequences_named_by_first_token"}]

@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "adjacent-and-one-apart-passives-fire"
+description = "crate pin of the two-token passive window"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "adjacent_and_one_apart_passives_fire"}]

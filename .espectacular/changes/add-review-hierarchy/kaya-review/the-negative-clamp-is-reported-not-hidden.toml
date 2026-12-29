@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "the-negative-clamp-is-reported-not-hidden"
+description = "crate pin of the raw/clamped sentence fields, also covering the drivers requirement"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "drivers_report_inputs_and_clamp"}]

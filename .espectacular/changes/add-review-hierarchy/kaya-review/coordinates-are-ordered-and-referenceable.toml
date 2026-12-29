@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "coordinates-are-ordered-and-referenceable"
+description = "crate pin of flat finding ordering and sentence references"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "coordinates_are_ordered_and_referenceable"}]

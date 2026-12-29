@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "a-collapsed-fence-ends-a-paragraph"
+description = "crate pin of the collapsed fence paragraph terminator"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "collapsed_fence_ends_paragraph"}]

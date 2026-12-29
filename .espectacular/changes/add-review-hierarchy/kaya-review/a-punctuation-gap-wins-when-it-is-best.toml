@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "a-punctuation-gap-wins-when-it-is-best"
+description = "crate pin of the comma split suggestion with from/to ranks"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "punctuation_gap_wins_when_best"}]

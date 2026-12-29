@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "weak-verbs-are-named"
+description = "crate pin of the weak-verb list"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "weak_verbs_are_named"}]

@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "the-paragraph-report-carries-the-level-s-fields"
+description = "crate pin of the exact paragraph field set, also covering the sentence report shape"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "paragraph_report_carries_fields"}]

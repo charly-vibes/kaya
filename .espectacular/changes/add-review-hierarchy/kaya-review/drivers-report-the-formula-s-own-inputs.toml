@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "drivers-report-the-formula-s-own-inputs"
+description = "same crate test pins the dominant-driver rule for the 34.95 sentence"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "drivers_report_inputs_and_clamp"}]
