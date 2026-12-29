@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "a-negative-raw-score-clamps-to-grade-0"
+description = ""
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "short_common_words_document"}]

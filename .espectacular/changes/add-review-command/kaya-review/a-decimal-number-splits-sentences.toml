@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "a-decimal-number-splits-sentences"
+description = "split_sentences direct assertion lives in this test"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "spanish_accents_document"}]

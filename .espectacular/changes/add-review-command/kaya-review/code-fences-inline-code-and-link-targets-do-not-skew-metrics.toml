@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "code-fences-inline-code-and-link-targets-do-not-skew-metrics"
+description = ""
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "document_with_code_and_links"}]

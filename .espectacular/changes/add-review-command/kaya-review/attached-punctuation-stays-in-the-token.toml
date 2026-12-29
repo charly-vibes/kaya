@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "attached-punctuation-stays-in-the-token"
+description = "the thirteen-word fixture's letter count is only correct if attached punctuation stays in its token"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "plain_thirteen_word_document"}]

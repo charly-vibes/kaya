@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "fence-and-span-mechanics"
+description = "same test pins the mechanics directly via strip_markdown identity assertions"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "document_with_code_and_links"}]

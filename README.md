@@ -91,6 +91,9 @@ kaya check         # → exit 0: projections match the ledger; 1: violations
 | `kaya explain` | Explain publication omissions + unblock paths | debugging output |
 | `kaya doctest` | Run declared doctest contracts, record one fact | contract verification |
 | `kaya disposition` | Record a human disposition for one impacted record | closing an impact |
+| `kaya review <document>` | Analyze one markdown/text document: ARI grade, rank band, per-sentence hard/very-hard tiers (`--language auto\|en\|es`) | assessing prose quality |
+
+The analysis core lives in the standalone `kaya-review` crate (workspace member, zero dependencies) and is wasm-portable: `just wasm-check` proves `wasm32-unknown-unknown` compiles in CI.
 
 ## Status
 

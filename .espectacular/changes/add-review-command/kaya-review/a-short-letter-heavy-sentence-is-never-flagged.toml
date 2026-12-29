@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "a-short-letter-heavy-sentence-is-never-flagged"
+description = "the same tier test carries the 10x14-letter unflagged case and the flagged_sentences guard assertions"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "tiered_letter_density_sentences"}]

@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "the-stopword-sets-are-disjoint"
+description = ""
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "stopword_sets_are_disjoint"}]

@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "the-cli-wrapper-carries-no-analysis-logic"
+description = "the no-logic property was enforced by the 4ef4db1 -> 41db16bc8e cutover and RO5U grep verification; this runner pins the wrapper's observable mapping contract"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "envelope_mirrors_report_fields"}]

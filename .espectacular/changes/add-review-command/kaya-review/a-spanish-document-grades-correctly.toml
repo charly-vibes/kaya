@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "a-spanish-document-grades-correctly"
+description = "crate-level pin of the same document and forced es profile the scenario names for the CLI"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "spanish_accents_document"}]

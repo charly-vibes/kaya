@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "headings-emphasis-tables-and-html-are-not-special-cased"
+description = ""
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "headings_emphasis_tables_and_html_count_as_prose"}]

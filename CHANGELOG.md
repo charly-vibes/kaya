@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `kaya review <document>`: analyze one markdown/text document and report
+  deterministic readability metrics in one JSON envelope — Automated
+  Readability Index grade with half-away-from-zero rounding, clear /
+  moderate / hard / very-hard rank bands, per-sentence hard and very-hard
+  tiers behind a 14-word guard, reading time, and the resolved language
+  (`--language auto|en|es`, default `auto` stopword detection with ties
+  defaulting to English; unknown codes refuse with `unsupported-language`).
+  Markdown scaffolding (code fences, inline code, link targets) never
+  skews the counts. Labeled failures: `missing-document`, `document-io`
+  (exit 1).
+- The analysis core ships as the standalone `kaya-review` crate (workspace
+  member, zero dependencies), wasm-portable — `just wasm-check` gates
+  `wasm32-unknown-unknown` in CI.
+
 ## [0.4.2] - 2026-12-15
 
 ### Changed

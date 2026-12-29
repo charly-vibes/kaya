@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "hard-and-very-hard-sentences-are-counted-in-separate-tiers"
+description = ""
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "tiered_letter_density_sentences"}]

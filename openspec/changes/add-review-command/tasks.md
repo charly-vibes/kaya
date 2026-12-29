@@ -53,11 +53,11 @@ kaya-h9g (CLI/wrapper), kaya-c09 (wasm gate), kaya-5q5 (bindings/PR).
 
 ## 4. Bindings, docs, ship (kaya-ac3)
 
-- [ ] 4.1 `.espectacular` bindings: change overlay plus
+- [x] 4.1 `.espectacular` bindings: change overlay plus
       `.espectacular/kaya-review/*.toml` — one runner per scenario
       (`[tests] cargo = [{flags = "<test name>"}]`).
-- [ ] 4.2 README: command list gains `kaya review` with its
+- [x] 4.2 README: command list gains `kaya review` with its
       `--language` flag; a line noting the `kaya-review` crate is
       wasm-portable. CHANGELOG entry under Unreleased.
-- [ ] 4.3 `ah check --changes add-review-command` correspondence green;
+- [x] 4.3 `ah check --changes add-review-command` correspondence green;
       `just lint && just test` green; PR.

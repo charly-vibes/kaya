@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "the-core-compiles-for-wasm32-unknown-unknown"
+description = "wasm proof is the just wasm-check gate in CI; this runner pins the zero-dependency precondition that makes the single-target compile possible"
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "manifest_declares_zero_dependencies"}]

@@ -1,0 +1,5 @@
+---
+tags: [pipeline-run:tdd-ro5u-2026-12-29-kaya-5q5-review-bindings-and-docs, pipeline-step:quality-ledger]
+---
+
+LEDGER kaya-5q5 — Changed: .espectacular/changes/add-review-command/kaya-review/*.toml (18 runners, canonical slugs, 0.12.3), tests/kaya_review_{language,analysis,portability}.rs (moved from the crate — root = runner scope; +manifest zero-deps pin +headings-not-special-cased pin), README.md (kaya review row + wasm-portable paragraph), CHANGELOG.md (Unreleased Added), openspec tasks.md (4.1-4.3 ticked). Verified: ah check --changes --run-tests -> kaya-review findings 0; just lint green; just test 43 suites ok; crate tests relocated (kaya-review package 0 tests by design). Review: compact RO5U critical 0; letters recount + runner-scope relocation done in-step. Risks: just ci standard-gate is red fleet-wide from the mid-flight ddl 0.16.0 swap (gates standard subcommand removed) — noted on kaya-e5r with revert evidence; NOT a review-command defect. Next: PR creation + openspec archive are HITL/push-gated (ticket note); epic kaya-ac3 stays open until add-style-checks children land.

@@ -144,3 +144,20 @@ fn spanish_accents_document() {
     let decimal = split_sentences("3.14 continua.");
     assert_eq!(decimal.len(), 2);
 }
+
+/// Headings, emphasis, tables, and HTML are not special-cased: stripping
+/// leaves them exactly as written, and they count as the prose they are.
+#[test]
+fn headings_emphasis_tables_and_html_count_as_prose() {
+    /// No fences, no spans, no link targets — the stripper is a no-op here.
+    let document = "# Title **bold**\n\n| a | b |\n\n<p>x</p>";
+    assert_eq!(strip_markdown(document), document);
+
+    /// Counts: 9 whitespace tokens (#, Title, **bold**, |, a, |, b, |,
+    /// <p>x</p>); letters come from Title/bold/a/b/x and the two `p`s in
+    /// the tags — 14 total; one unterminated fragment = one sentence.
+    let report = review(document, Language::English);
+    assert_eq!(report.words, 9);
+    assert_eq!(report.letters, 14);
+    assert_eq!(report.sentences, 1);
+}

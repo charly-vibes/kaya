@@ -1,0 +1,11 @@
+tool_version = "0.12.3"
+
+id = "an-absent-document-refuses-as-missing-document"
+description = ""
+archetype = "PF"
+status = "active"
+superseded_by = ""
+authored_with = "0.12.3"
+
+[tests]
+cargo = [{flags = "review_without_file_is_a_labeled_error"}]
