@@ -40,15 +40,12 @@ SHALL be exactly `document`, the nine shipped names, `paragraphs`,
 
 ### Requirement: Paragraph hierarchy with pure rollups
 
-Paragraphs SHALL be the blank-line-delimited blocks of the stripped prose:
-a line empty after trimming ends a paragraph, consecutive blanks collapse,
-a collapsed fenced block's single empty line ends a paragraph. Each
-paragraph SHALL carry the shipped count metrics and grade at its own
-level; grades SHALL be level-local. Document counts SHALL be the shipped
-whole-prose semantics; when every sentence fragment terminates within
-its paragraph, they equal the exact sums of the paragraph values, and a
-fragment spanning paragraphs (an unterminated paragraph) keeps the
-document's shipped count while the paragraph values show the split.
+Paragraphs SHALL be the blank-line-delimited blocks of the stripped
+prose: a line empty after trimming ends a paragraph; consecutive blanks
+collapse; a collapsed fenced block ends one. Each paragraph SHALL carry
+the shipped count metrics and a level-local grade. Document counts SHALL
+keep the shipped whole-prose semantics, equaling the paragraph sums
+whenever every fragment terminates within its paragraph.
 
 #### Scenario: The paragraph report carries the level's fields
 
@@ -127,10 +124,10 @@ rank and the left/right `to` ranks. Otherwise no suggestion.
 
 #### Scenario: A punctuation gap wins when it is best
 
-- **WHEN** a hard sentence of two comma-separated halves grades 12 and 5
-  around its comma
+- **WHEN** a hard sentence of two comma-separated four-word halves of
+  six-letter words grades 11, and each half grades 9
 - **THEN** the suggestion splits after the comma's word, from `hard`,
-  to `moderate` and `clear`
+  to `moderate` and `moderate`
 
 #### Scenario: No improving candidate emits nothing
 
@@ -149,28 +146,31 @@ and its letter count. No replacements are suggested.
 
 - **WHEN** the sentence `The extraordinarily complicated infrastructure
   unfortunately deteriorated.` grades very-hard
-- **THEN** simplify-word suggestions name `extraordinarily` (16),
-  `infrastructure` (14), `deteriorated` (12), `complicated` (11), in
-  that order, and no other kind
+- **THEN** simplify-word suggestions name `extraordinarily` (15),
+  `infrastructure` (14), `unfortunately` (13), `deteriorated` (12),
+  `complicated` (11), in that order, and no other kind
 
 ### Requirement: Document-paragraph divergence note
 
 When the document grade is 9 or lower and some paragraph grades 10 or
-higher, or the document grade is 10 or higher while every paragraph
-grades 9 or lower, the report SHALL carry a `DivergenceNote` with
-`document_grade` and the opposing `paragraph_indices` +
-`paragraph_grades`. Otherwise `divergence` SHALL be absent.
+higher, the report SHALL carry a `DivergenceNote` with `document_grade`
+and that paragraph's `paragraph_indices` + `paragraph_grades`.
+Otherwise `divergence` SHALL be absent. The drafted reverse direction
+is arithmetically unreachable (the document raw score is a weighted
+average of paragraph raw scores — see design) and was dropped, not kept
+dead.
 
 #### Scenario: A clear document averaging out a hard paragraph is named
 
-- **WHEN** a document grades 7 while one of its paragraphs grades 13
-- **THEN** divergence is present with document_grade 7 and that
+- **WHEN** a document grades 8 while one of its paragraphs grades 13
+- **THEN** divergence is present with document_grade 8 and that
   paragraph's index and grade
 
 #### Scenario: Concordance carries no note
 
 - **WHEN** the document and every paragraph fall on the same side of the
-  9/10 boundary
+  9/10 boundary — including a hard document whose every paragraph is
+  also hard
 - **THEN** divergence is absent
 
 ### Requirement: Adverb detection

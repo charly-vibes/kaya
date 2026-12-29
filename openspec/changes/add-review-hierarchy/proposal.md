@@ -36,10 +36,12 @@ always on in the default envelope.
   max grade, measured from/to effect); for letters-per-word drivers, the
   longest words named as candidates; for paragraph-level drag, a pointer
   to its worst sentence. No rewrites, no synonyms, no prose advice.
-- Name: divergence note: when the document's grade and its hardest
-  paragraph disagree about the band (either direction), the report says so
-  with both numbers — "the document averages out its worst paragraph" is a
-  reportable fact.
+- Name: divergence note: when the document's grade stays at 9 or lower
+  while a paragraph grades 10 or higher, the report says so with both
+  numbers — "the document averages out its worst paragraph" is a
+  reportable fact. (The drafted reverse direction is arithmetically
+  unreachable — the document raw score never rounds below its hardest
+  paragraph — and was dropped at RO5U.)
 
 ## Impact
 

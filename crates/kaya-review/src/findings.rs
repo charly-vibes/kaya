@@ -1,9 +1,12 @@
-//! Finding and suggestion types (kaya-6wz / kaya-d7b).
+//! Finding, suggestion, and divergence types (kaya-6wz / kaya-d7b).
 //!
-//! Purpose: let the extended `ReviewReport` carry `findings` and
-//! `suggestions` fields. kaya-6wz delivered the real spec-pinned
-//! `CheckFinding`/`CheckKind` shapes; kaya-d7b replaces the remaining
-//! placeholder `Suggestion` struct with the real shape.
+//! Purpose: let the extended `ReviewReport` carry `findings`,
+//! `suggestions`, and `divergence`. kaya-6wz delivered the real
+//! spec-pinned `CheckFinding`/`CheckKind` shapes; kaya-d7b replaces the
+//! placeholder `Suggestion` struct with the real enum (split-sentence,
+//! simplify-word) and adds `DivergenceNote`.
+
+use crate::analysis::Rank;
 
 /// One advisory finding with its full coordinates (spec: Findings and
 /// suggestions coordinates).
@@ -55,7 +58,44 @@ impl CheckKind {
     }
 }
 
-/// One mechanical fix suggestion (split-sentence, simplify-word, ...).
-/// Placeholder: filled in by kaya-d7b.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Suggestion;
+/// One mechanical fix suggestion (spec: Split selection and measured
+/// effect / Word-candidate suggestions). No rewrites, no synonyms.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Suggestion {
+    /// Split a flagged sentence at `after_word` (1-based token position).
+    SplitSentence {
+        paragraph_index: u64,
+        sentence_index: u64,
+        after_word: u64,
+        from: Rank,
+        to_left: Rank,
+        to_right: Rank,
+    },
+    /// A long-word candidate named for letters-per-word-driven sentences.
+    SimplifyWord {
+        paragraph_index: u64,
+        sentence_index: u64,
+        word: String,
+        letters: u64,
+    },
+}
+
+impl Suggestion {
+    /// The spec wire name. Contract ordering is by this string
+    /// ("simplify-word" < "split-sentence").
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Suggestion::SplitSentence { .. } => "split-sentence",
+            Suggestion::SimplifyWord { .. } => "simplify-word",
+        }
+    }
+}
+
+/// Document-vs-paragraph band disagreement, as a reportable fact
+/// (spec: Document-paragraph divergence note).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DivergenceNote {
+    pub document_grade: u64,
+    pub paragraph_indices: Vec<u64>,
+    pub paragraph_grades: Vec<u64>,
+}

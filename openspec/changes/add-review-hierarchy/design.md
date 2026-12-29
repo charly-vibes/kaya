@@ -29,6 +29,13 @@ full advisory battery, hierarchy always in the default envelope.
 
 ## Decisions
 
+- **Divergence is one-directional.** The note fires only when the
+  document grades 9 or lower while a paragraph grades 10 or higher. The
+  drafted reverse direction (document 10+, every paragraph 9-) is
+  arithmetically unreachable — the document raw score is a weighted
+  average of paragraph raw scores, so it cannot round past the band
+  boundary below its hardest paragraph; the RO5U cycle caught it when no
+  firing fixture could be constructed, and the dead branch was removed.
 - **Grades are level-local; counts are rollups.** ARI ratios are not
   decomposable: document grade keeps the shipped whole-prose formula,
   paragraph grade runs the same formula over the paragraph, sentence grade

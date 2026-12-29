@@ -13,14 +13,16 @@ pub mod checks;
 pub mod findings;
 pub mod hierarchy;
 pub mod language;
+pub mod suggestions;
 
 pub use analysis::{
     Rank, ReviewReport, ari, flagged_sentences, rank, review, split_sentences, strip_markdown,
 };
 pub use checks::check_paragraphs;
-pub use findings::{CheckFinding, CheckKind, Suggestion};
+pub use findings::{CheckFinding, CheckKind, DivergenceNote, Suggestion};
 pub use hierarchy::{
     DominantDriver, Drivers, FlagStatus, ParagraphReport, SentenceReport, drivers, paragraph_texts,
     sentence_report,
 };
 pub use language::{Language, LanguageError};
+pub use suggestions::{divergence, suggestions};

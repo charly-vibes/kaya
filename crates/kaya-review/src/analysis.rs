@@ -13,7 +13,7 @@
 //! the GREEN phase implement the spec verbatim and lets fixture tests pin
 //! every intermediate contract, not just the composite report.
 
-use crate::findings::{CheckFinding, Suggestion};
+use crate::findings::{CheckFinding, DivergenceNote, Suggestion};
 use crate::hierarchy::ParagraphReport;
 use crate::language::Language;
 
@@ -48,6 +48,8 @@ pub struct ReviewReport {
     pub findings: Vec<CheckFinding>,
     /// Mechanical fix suggestions (kaya-d7b fills the fixes).
     pub suggestions: Vec<Suggestion>,
+    /// Document-vs-paragraph divergence note (kaya-d7b fills the fact).
+    pub divergence: Option<DivergenceNote>,
 }
 
 /// Presentation bands over the ARI grade.
@@ -109,6 +111,8 @@ pub fn review(text: &str, language: Language) -> ReviewReport {
     }
     let frags = split_sentences(&prose);
     let grade = ari(letters as f64, words as f64, frags.len() as f64);
+    let suggestions = crate::suggestions::suggestions(&paragraph_reports, &paragraph_texts);
+    let divergence = crate::suggestions::divergence(grade, &paragraph_reports);
     // Shipped whole-prose semantics for the nine fields (the pass-to-pass
     // contract): they equal the paragraph sums whenever every fragment
     // terminates within its paragraph; an unterminated paragraph keeps the
@@ -129,7 +133,8 @@ pub fn review(text: &str, language: Language) -> ReviewReport {
         language,
         paragraphs: paragraph_reports,
         findings,
-        suggestions: Vec::new(),
+        suggestions,
+        divergence,
     }
 }
 
