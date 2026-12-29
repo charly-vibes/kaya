@@ -8,6 +8,10 @@
 //! Rationale: a standalone crate keeps the capability reusable and
 //! wasm-portable without dragging CLI dependencies along.
 
+pub mod analysis;
 pub mod language;
 
+pub use analysis::{
+    Rank, ReviewReport, ari, flagged_sentences, rank, review, split_sentences, strip_markdown,
+};
 pub use language::{Language, LanguageError};

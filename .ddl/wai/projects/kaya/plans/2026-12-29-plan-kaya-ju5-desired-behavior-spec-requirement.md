@@ -1,0 +1,5 @@
+---
+tags: [pipeline-run:tdd-ro5u-2026-12-29-kaya-ju5-kaya-review-analysis-core, pipeline-step:orient]
+---
+
+PLAN kaya-ju5: desired behavior = spec requirements The review report shape / Markdown-aware prose extraction / Segmentation and counting rules / Grade rank and reading time / Per-sentence tiers. Out of scope: CLI wiring (kaya-h9g), language machinery (done, kaya-23t), wasm recipe (kaya-c09). Tests first (crates/kaya-review/tests/analysis.rs): plain_thirteen_word_document (13/3/61/4/3/clear/0/0), tiered_letter_density_sentences (1 hard 15x5-letter, 1 very-hard 20x14-letter, 10x14 unflagged via guard), document_with_code_and_links (6/3/22 prose-only), short_common_words_document (negative raw clamps grade 0 clear), spanish_accents_document (61 letters, 3 sentences, es, accents letters, ¡¿ not terminators). Narrow: cargo test -p kaya-review. Full: cargo test + clippy workspace -D warnings + just ci. Files: crates/kaya-review/src/{lib.rs,analysis.rs}, crates/kaya-review/tests/analysis.rs. Commit: work commit then beads close commit (close-evidence needs sha).

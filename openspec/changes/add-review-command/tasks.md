@@ -10,14 +10,14 @@ kaya-h9g (CLI/wrapper), kaya-c09 (wasm gate), kaya-5q5 (bindings/PR).
 
 ## 1. Red — the crate and its failing tests (kaya-ac3)
 
-- [ ] 1.1 Create the `kaya-review` crate (workspace member, lib only,
+- [x] 1.1 Create the `kaya-review` crate (workspace member, lib only,
       **zero dependencies**): `Language` (English, Spanish) with profiles
       (stopword sets, display code), `Language::detect` (stopword
       scoring, tie/signal-less → English), `unsupported-language`
       refusal for unknown codes, and the pure analysis surface
       (`review(&str, Language) -> ReviewReport`, `strip_markdown`,
       `split_sentences`, `ari`, `rank`, `flagged_sentences`).
-- [ ] 1.2 Crate unit tests (red first): the layer's scenario shapes —
+- [x] 1.2 Crate unit tests (red first): the layer's scenario shapes —
       exact metrics on `plain_thirteen_word_document`, tier counts on
       `tiered_letter_density_sentences` + the unflagged
       `ten_word_fourteen_letter_sentence`, prose-only counting on

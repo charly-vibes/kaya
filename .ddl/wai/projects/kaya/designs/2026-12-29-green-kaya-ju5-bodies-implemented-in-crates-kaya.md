@@ -1,0 +1,5 @@
+---
+tags: [pipeline-run:tdd-ro5u-2026-12-29-kaya-ju5-kaya-review-analysis-core, pipeline-step:green]
+---
+
+GREEN kaya-ju5: bodies implemented in crates/kaya-review/src/analysis.rs only — strip_markdown (fence line-scanner: block collapses to one empty line, unclosed fence drops tail; even/odd backtick span pass; nesting-aware ](target) skip keeping bracket text), split_sentences (. ! ? … consecutive collapsed, trailing fragment kept), ari (f64 formula, f64::round half-away-from-zero, clamp 0, zero-words/sentences guard), flagged_sentences (14-word guard, sentences=1, >=14 very-hard else >=10 hard, non-cumulative), review (full pipeline, reading_time = (words*60).div_ceil(250)). Orchestrator fixes during verification: two char-filter closures typed |c: &char| (E0631), fence pass restructured to line-join semantics, test literal aligned to spec ](target) run mechanics ([Guia](url) -> [Guia). Verified: cargo test -p kaya-review 10/10 (5 analysis + 5 language); clippy -p kaya-review -D warnings clean; fmt clean; mut_ratio on analysis.rs baselined (let-mut heuristic, kaya-cex noise precedent) after genuine fixture coverage (hand-computed exact metrics).
