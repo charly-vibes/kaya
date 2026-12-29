@@ -44,15 +44,18 @@ Paragraphs SHALL be the blank-line-delimited blocks of the stripped prose:
 a line empty after trimming ends a paragraph, consecutive blanks collapse,
 a collapsed fenced block's single empty line ends a paragraph. Each
 paragraph SHALL carry the shipped count metrics and grade at its own
-level, and document and paragraph counts SHALL be exact sums of their
-children; grades SHALL be level-local.
+level; grades SHALL be level-local. Document counts SHALL be the shipped
+whole-prose semantics; when every sentence fragment terminates within
+its paragraph, they equal the exact sums of the paragraph values, and a
+fragment spanning paragraphs (an unterminated paragraph) keeps the
+document's shipped count while the paragraph values show the split.
 
 #### Scenario: The paragraph report carries the level's fields
 
 - **WHEN** any paragraph report is produced
 - **THEN** it carries exactly `index`, `letters`, `words`, `sentences`,
   `grade`, `rank`, `hard_sentences`, `very_hard_sentences`, and
-  `sentences` (Vec<SentenceReport>)
+  `sentence_reports` (Vec<SentenceReport>)
 
 #### Scenario: Counts roll up exactly
 
@@ -95,9 +98,9 @@ else `words_per_sentence`.
 #### Scenario: Drivers report the formula's own inputs
 
 - **WHEN** the sentence `The extraordinarily complicated infrastructure
-  unfortunately deteriorated.` (4 words, 44 letters) is reviewed
-- **THEN** it reports raw `4.71·11 + 0.5·4 − 21.43 = 29.42`, grade 29,
-  rank `very-hard`, dominant `letters_per_word`
+  unfortunately deteriorated.` (6 words, 68 letters) is reviewed
+- **THEN** it reports raw `4.71·(68/6) + 0.5·6 − 21.43 = 34.95`, grade
+  35, rank `very-hard`, dominant `letters_per_word`
 
 ### Requirement: Split candidate ordering
 

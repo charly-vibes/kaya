@@ -3,6 +3,7 @@
   "adopted_at": "2026-12-29T19:47:43Z",
   "finding_ids": [
     "build.rs::::mut_ratio",
+    "crates/kaya-review/src/analysis.rs::::excessive_fields",
     "crates/kaya-review/src/analysis.rs::::mut_ratio",
     "crates/kaya-review/src/language.rs::::mut_ratio",
     "src/commands/capture.rs::::mut_ratio",

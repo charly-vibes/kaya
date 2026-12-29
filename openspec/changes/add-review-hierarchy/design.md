@@ -33,9 +33,13 @@ full advisory battery, hierarchy always in the default envelope.
   decomposable: document grade keeps the shipped whole-prose formula,
   paragraph grade runs the same formula over the paragraph, sentence grade
   runs it at sentences=1. Letters/words/sentences/tier counts are exact
-  sums of children — the linter-checkable invariant. A document can grade
-  clear while containing a very-hard paragraph; the divergence note names
-  it instead of hiding it.
+  sums of children whenever every fragment terminates within its
+  paragraph; an unterminated paragraph (a fragment spanning blocks) keeps
+  the document's shipped whole-prose count — the shipped nine-field
+  semantics are the pass-to-pass contract and win (found by the shipped
+  headings fixture: 3 no-terminator blocks count one whole-prose
+  fragment). A document can grade clear while containing a very-hard
+  paragraph; the divergence note names it instead of hiding it.
 - **Paragraph boundaries are blank lines, nothing smarter.** After
   stripping, a line that is empty after trimming ends a paragraph;
   consecutive blanks collapse; a fenced block collapses to one empty line

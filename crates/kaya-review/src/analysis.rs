@@ -1,8 +1,9 @@
 //! Readability analysis core for `kaya-review`.
 //!
-//! Purpose: turn one document into the nine-field review report —
-//! markdown-aware prose extraction, counting, the Automated Readability
-//! Index grade, its presentation band, and per-sentence difficulty tiers.
+//! Purpose: turn one document into the review report — the nine shipped
+//! metrics (markdown-aware prose extraction, counting, the Automated
+//! Readability Index grade, its presentation band, per-sentence
+//! difficulty tiers) plus the paragraph hierarchy and diagnostics.
 //!
 //! Responsibilities: `review` (the whole pipeline), plus its exposed steps:
 //! `strip_markdown`, `split_sentences`, `ari`, `rank`, and
@@ -12,10 +13,14 @@
 //! the GREEN phase implement the spec verbatim and lets fixture tests pin
 //! every intermediate contract, not just the composite report.
 
+use crate::findings::{CheckFinding, Suggestion};
+use crate::hierarchy::ParagraphReport;
 use crate::language::Language;
 
-/// The review report: exactly nine fields per spec.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The review report: the nine shipped fields per spec, plus the
+/// paragraph hierarchy, advisory findings, and mechanical suggestions
+/// (the latter two filled by kaya-6wz / kaya-d7b).
+#[derive(Debug, Clone, PartialEq)]
 pub struct ReviewReport {
     /// Alphanumeric characters counted after markdown stripping
     /// (`char::is_alphanumeric`, including digits and accented letters).
@@ -37,6 +42,12 @@ pub struct ReviewReport {
     pub very_hard_sentences: u64,
     /// The language profile the document was analyzed with.
     pub language: Language,
+    /// The blank-line-delimited paragraph hierarchy (always computed).
+    pub paragraphs: Vec<ParagraphReport>,
+    /// Advisory findings (kaya-6wz fills the checks).
+    pub findings: Vec<CheckFinding>,
+    /// Mechanical fix suggestions (kaya-d7b fills the fixes).
+    pub suggestions: Vec<Suggestion>,
 }
 
 /// Presentation bands over the ARI grade.
@@ -75,19 +86,30 @@ pub fn review(text: &str, language: Language) -> ReviewReport {
     let prose = strip_markdown(text);
     let words = prose.split_whitespace().count() as u64;
     let letters = prose.chars().filter(|c: &char| c.is_alphanumeric()).count() as u64;
-    let sentences = split_sentences(&prose);
-    let grade = ari(letters as f64, words as f64, sentences.len() as f64);
-    let (hard_sentences, very_hard_sentences) = flagged_sentences(&sentences);
+    let paragraph_reports = crate::hierarchy::paragraphs(&prose);
+    let frags = split_sentences(&prose);
+    let grade = ari(letters as f64, words as f64, frags.len() as f64);
+    // Shipped whole-prose semantics for the nine fields (the pass-to-pass
+    // contract): they equal the paragraph sums whenever every fragment
+    // terminates within its paragraph; an unterminated paragraph keeps the
+    // shipped count while the paragraph values show the split.
+    let sentences = frags.len() as u64;
+    let tiers = flagged_sentences(&frags);
+    let hard_sentences = tiers.0;
+    let very_hard_sentences = tiers.1;
     ReviewReport {
         letters,
         words,
-        sentences: sentences.len() as u64,
+        sentences,
         reading_time_seconds: (words * 60).div_ceil(250),
         grade,
         rank: rank(grade),
         hard_sentences,
         very_hard_sentences,
         language,
+        paragraphs: paragraph_reports,
+        findings: Vec::new(),
+        suggestions: Vec::new(),
     }
 }
 

@@ -9,9 +9,15 @@
 //! wasm-portable without dragging CLI dependencies along.
 
 pub mod analysis;
+pub mod findings;
+pub mod hierarchy;
 pub mod language;
 
 pub use analysis::{
     Rank, ReviewReport, ari, flagged_sentences, rank, review, split_sentences, strip_markdown,
+};
+pub use findings::{CheckFinding, Suggestion};
+pub use hierarchy::{
+    DominantDriver, Drivers, FlagStatus, ParagraphReport, SentenceReport, drivers, sentence_report,
 };
 pub use language::{Language, LanguageError};
