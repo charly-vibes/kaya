@@ -14,5 +14,6 @@ pub(crate) mod feedback;
 pub(crate) mod impact;
 pub(crate) mod import;
 pub(crate) mod publication;
+pub(crate) mod review;
 pub(crate) mod status;
 pub(crate) mod verification;

@@ -79,6 +79,12 @@ enum Command {
     Init,
     /// Report the ledger's event count, size, digest, and pending proposals
     Status,
+    /// Analyze a document's text and report its readability rank
+    Review {
+        /// Path of the document to review
+        #[arg(value_name = "DOCUMENT")]
+        document: PathBuf,
+    },
     /// Capture observations from a source adapter into the ledger
     Import {
         #[command(subcommand)]
@@ -393,6 +399,7 @@ fn main() -> ExitCode {
     let outcome = match cli.command {
         Command::Init => commands::status::cmd_init(),
         Command::Status => commands::status::cmd_status(),
+        Command::Review { document } => commands::review::cmd_review(&document),
         Command::Explain { name } => explain::run(name.as_deref()),
         Command::Doctor { fix } => {
             return match commands::doctor::cmd_doctor(fix) {
