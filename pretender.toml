@@ -70,3 +70,12 @@ min_assertions     = 1     # every test asserts something
 cognitive_max      = 12    # measured max 11
 function_lines_max = 45    # measured max 41
 nesting_max        = 3     # measured max 3
+
+[check]
+mode = "gate"
+
+# Architecture boundaries (crystal/fluid): features may not import each
+# other; anything may use core. Enforced by pretender gate mode.
+[[boundaries]]
+from = "src/features/*"
+may_use = ["src/core/**"]

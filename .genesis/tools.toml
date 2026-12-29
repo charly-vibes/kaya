@@ -12,6 +12,13 @@ description = "Spec-test correspondence enforcer"
 type = "directory"
 path = ".espectacular"
 
+[tools.pretender]
+description = "Multi-language structural code-quality checks"
+
+[tools.pretender.detector]
+type = "file"
+path = "pretender.toml"
+
 [tools.testaruda]
 description = "Language-agnostic test selection engine"
 
@@ -19,16 +26,16 @@ description = "Language-agnostic test selection engine"
 type = "file"
 path = "testaruda.toml"
 
+[tools.specodelic]
+description = "Specodelic spec format linter + pipeline (spk)"
+
+[tools.specodelic.detector]
+type = "file"
+path = "AGENTS.md"
+
 [tools.vampiro]
 description = "A program analysis tool for verifying compliance with laws and policies"
 
 [tools.vampiro.detector]
 type = "directory"
 path = ".vampiro"
-
-[tools.pretender]
-description = "Multi-language structural code-quality checks"
-
-[tools.pretender.detector]
-type = "file"
-path = "pretender.toml"

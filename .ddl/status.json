@@ -2,166 +2,99 @@
   "ok": true,
   "envelope_version": "0.1",
   "schema_version": "repo-status.v1",
-  "generated_at": "2026-12-24T19:46:22.856693537+00:00",
+  "generated_at": "2026-12-29T16:21:34.367527633+00:00",
   "header": "Repo status record — produced by ddl (ddl status --refresh); the generated_at timestamp is the write stamp of this record, and this file (.ddl/status.json) is the single source of truth for repo status. Hand-written status documents are not authoritative.",
   "data": {
     "feeds": [
       {
         "name": "podras",
-        "observed_at": "2026-12-24T19:46:21.856468731+00:00",
+        "observed_at": "2026-12-29T16:21:33.892696495+00:00",
         "staleness": "fresh",
         "payload": {
-          "cli_version": "0.5.1",
+          "cli_version": "0.5.0",
           "data": {
-            "as_of": "2026-12-24",
+            "as_of": "2026-12-29",
             "blocked": [],
             "curation": {
               "confirmed_at": null,
               "updated_at": null
             },
             "focus": [],
-            "generated_at": "2026-12-24T19:46:21.580162250Z",
-            "head_sha": "9847295f599471ea89dd09bd49c6f72bc537b1c7",
+            "generated_at": "2026-12-29T16:21:33.574913535Z",
+            "head_sha": "f81d89bef4d788b5c471460ee3824b357a68a156",
             "health": {
-              "basis": "signals",
+              "basis": "none",
               "owner": null,
-              "reason": "orphan_commits: 18 commits in the 14-day window link no tracker id or open work-item path: 0019b3282f1645a94b93cc4960714766e7189ce9 (fix(ci): download the bootstrap artifacts under their checksums.txt names); 075e627f267e3875c2418f871a0c476572a207ab (chore: micro-pass - bajan 0.4.2, ddl 0.15.1 bootstrap, wai relocation symlink); 36b2a189aec8be09ea5860e6e61ea08bc273ae95 (style: cargo fmt - clears the pre-existing fmt-check baseline (DDL-v7xd release prep)); 49e9155ada8eb19abf1eef94aa2711f2f454f986 (fix(ci): ah-check validate needs the release binary - build it before validating); 4f52316170bb8517c9332a7f0753c5423af343e0 (docs: status Release row names v0.4.2 (record gate)); 66f6104972cd26dfa4611817bab1e71f9c1b8b6a (chore: pin ddl 0.14.2 - the invocation-name shim fix (DULCE-DE-LECHE v0.14.2)); 6bad4f5bd4081031ad20bbeee31cd75db1d836b8 (chore: pin ddl 0.14.3 - the npm launcher-in-place bind fix); 852d956219b2fb0a7df6e43770ef8ed22e195b63 (chore(record): capture scheduled snapshot); 8ed6cb83367c8780e2022c87a8de683e3015da87 (chore: fleet pass - ddl 0.15.0, verified bajan/kaya/podras releases, retire versions.ddl.toml, drop unverified escape); 97f864a6191db06fc57e7cdd62589abf3bbdd778 (fix(ci): the smoke runs ah - declare ah 0.13.0 as a repo-local row (a gate tool outside the fleet pins, registry-managed)); 9847295f599471ea89dd09bd49c6f72bc537b1c7 (chore(record): capture scheduled snapshot); a360702011014c4e0b010b827ca6625721ebed7c (fix(ci): the smoke also runs spk - declare specodelic 0.16.0 as a repo-local row); bdc1f7c69b4c47b46c8f950af39de02dba2d4a95 (chore: kaya self row to 0.4.2 (fleet pin follows the release)); db8d5440f7e8c8aec95246039b869f16b36b2a48 (chore(release): prepare kaya 0.4.2 (DDL-v7xd)); ecad6a01783c8ce2b74ae882ad79da325d6c7e63 (chore: declare the tool environment and convert CI to the lock (DDL-5f0m)); ee32418b643aed90fd1b5f72925451f47102af4f (chore: micro-pass follow-up - add .wai symlink for released wai); f8d12bdb62c7f96db088ada1ea370f779594addb (chore(gates): arm EGRP gates via ddl init --gates (DDL-c0a9.11)); faa8ada7ec23eb019e1ea85c7755ef401a7b7456 (fix(ci): bootstrap artifact name must match the release version)",
-              "signals": [
-                {
-                  "kind": "orphan_commits",
-                  "reason": "18 commits in the 14-day window link no tracker id or open work-item path: 0019b3282f1645a94b93cc4960714766e7189ce9 (fix(ci): download the bootstrap artifacts under their checksums.txt names); 075e627f267e3875c2418f871a0c476572a207ab (chore: micro-pass - bajan 0.4.2, ddl 0.15.1 bootstrap, wai relocation symlink); 36b2a189aec8be09ea5860e6e61ea08bc273ae95 (style: cargo fmt - clears the pre-existing fmt-check baseline (DDL-v7xd release prep)); 49e9155ada8eb19abf1eef94aa2711f2f454f986 (fix(ci): ah-check validate needs the release binary - build it before validating); 4f52316170bb8517c9332a7f0753c5423af343e0 (docs: status Release row names v0.4.2 (record gate)); 66f6104972cd26dfa4611817bab1e71f9c1b8b6a (chore: pin ddl 0.14.2 - the invocation-name shim fix (DULCE-DE-LECHE v0.14.2)); 6bad4f5bd4081031ad20bbeee31cd75db1d836b8 (chore: pin ddl 0.14.3 - the npm launcher-in-place bind fix); 852d956219b2fb0a7df6e43770ef8ed22e195b63 (chore(record): capture scheduled snapshot); 8ed6cb83367c8780e2022c87a8de683e3015da87 (chore: fleet pass - ddl 0.15.0, verified bajan/kaya/podras releases, retire versions.ddl.toml, drop unverified escape); 97f864a6191db06fc57e7cdd62589abf3bbdd778 (fix(ci): the smoke runs ah - declare ah 0.13.0 as a repo-local row (a gate tool outside the fleet pins, registry-managed)); 9847295f599471ea89dd09bd49c6f72bc537b1c7 (chore(record): capture scheduled snapshot); a360702011014c4e0b010b827ca6625721ebed7c (fix(ci): the smoke also runs spk - declare specodelic 0.16.0 as a repo-local row); bdc1f7c69b4c47b46c8f950af39de02dba2d4a95 (chore: kaya self row to 0.4.2 (fleet pin follows the release)); db8d5440f7e8c8aec95246039b869f16b36b2a48 (chore(release): prepare kaya 0.4.2 (DDL-v7xd)); ecad6a01783c8ce2b74ae882ad79da325d6c7e63 (chore: declare the tool environment and convert CI to the lock (DDL-5f0m)); ee32418b643aed90fd1b5f72925451f47102af4f (chore: micro-pass follow-up - add .wai symlink for released wai); f8d12bdb62c7f96db088ada1ea370f779594addb (chore(gates): arm EGRP gates via ddl init --gates (DDL-c0a9.11)); faa8ada7ec23eb019e1ea85c7755ef401a7b7456 (fix(ci): bootstrap artifact name must match the release version)"
-                }
-              ],
-              "status": "amber"
+              "reason": null,
+              "signals": [],
+              "status": "unknown"
             },
-            "in_flight": [
-              {
-                "age_days": 10,
-                "blocked_by": [],
-                "confirmed_at": null,
-                "id": "kaya-0a8",
-                "priority": 2,
-                "reason": null,
-                "status": "open",
-                "title": "native .ddl/kaya/ state lookup (ddl DDL-5e98.3.8)"
-              },
-              {
-                "age_days": 24,
-                "blocked_by": [],
-                "confirmed_at": null,
-                "id": "kaya-kdj",
-                "priority": 2,
-                "reason": null,
-                "status": "open",
-                "title": "evaluate: render specodelic graph views (states/precedence/wiring) in kaya docs"
-              },
-              {
-                "age_days": 38,
-                "blocked_by": [],
-                "confirmed_at": null,
-                "id": "kaya-24c",
-                "priority": 3,
-                "reason": null,
-                "status": "deferred",
-                "title": "Specodelic adapter: import spk parse IR as events"
-              },
-              {
-                "age_days": 38,
-                "blocked_by": [],
-                "confirmed_at": null,
-                "id": "kaya-dt2",
-                "priority": 3,
-                "reason": null,
-                "status": "deferred",
-                "title": "Dont adapter: import claim store as events"
-              }
-            ],
+            "in_flight": [],
             "needs_retriage": [],
-            "next": [
-              {
-                "age_days": 10,
-                "blocked_by": [],
-                "confirmed_at": null,
-                "id": "kaya-0a8",
-                "priority": 2,
-                "reason": null,
-                "status": "open",
-                "title": "native .ddl/kaya/ state lookup (ddl DDL-5e98.3.8)"
-              },
-              {
-                "age_days": 24,
-                "blocked_by": [],
-                "confirmed_at": null,
-                "id": "kaya-kdj",
-                "priority": 2,
-                "reason": null,
-                "status": "open",
-                "title": "evaluate: render specodelic graph views (states/precedence/wiring) in kaya docs"
-              }
-            ],
+            "next": [],
             "parked": [],
             "purpose_lite": null,
             "recent": [
               {
-                "committed_at": "2026-12-16T00:25:52Z",
+                "committed_at": "2026-12-29T15:49:15Z",
                 "outcome": null,
-                "sha": "9847295f599471ea89dd09bd49c6f72bc537b1c7",
-                "subject": "chore(record): capture scheduled snapshot"
+                "sha": "f81d89bef4d788b5c471460ee3824b357a68a156",
+                "subject": "beads: fixes del issue-review (tracer-bullet rule of 5)"
               },
               {
-                "committed_at": "2026-12-15T19:55:21Z",
+                "committed_at": "2026-12-29T15:38:05Z",
                 "outcome": null,
-                "sha": "5a22569c13d4175c2ed0b68330b8d40fcae9776b",
-                "subject": "Merge pull request #3 from charly-vibes/feat/fleet-pass-0.15.0"
+                "sha": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+                "subject": "beads: tickets de implementacion para add-review-command y add-style-checks"
               },
               {
-                "committed_at": "2026-12-15T19:39:31Z",
+                "committed_at": "2026-12-29T14:10:12Z",
                 "outcome": null,
-                "sha": "ee32418b643aed90fd1b5f72925451f47102af4f",
-                "subject": "chore: micro-pass follow-up - add .wai symlink for released wai"
+                "sha": "7b61501ac405b2a6bb1bb084592609aef4446104",
+                "subject": "openspec: propose add-style-checks (revision de libros de estilo)"
               },
               {
-                "committed_at": "2026-12-15T19:36:41Z",
+                "committed_at": "2026-12-29T14:06:29Z",
                 "outcome": null,
-                "sha": "075e627f267e3875c2418f871a0c476572a207ab",
-                "subject": "chore: micro-pass - bajan 0.4.2, ddl 0.15.1 bootstrap, wai relocation symlink"
+                "sha": "c6d1a5b0db3a5f95a708dfc133fa99f89ef97e09",
+                "subject": "openspec: add-review-command endurece reglas (spec review)"
               },
               {
-                "committed_at": "2026-12-15T18:47:01Z",
+                "committed_at": "2026-12-29T13:59:53Z",
                 "outcome": null,
-                "sha": "8ed6cb83367c8780e2022c87a8de683e3015da87",
-                "subject": "chore: fleet pass - ddl 0.15.0, verified bajan/kaya/podras releases, retire versions.ddl.toml, drop unverified escape"
+                "sha": "220a7a5d58d00966384421e1d89dc84609453082",
+                "subject": "openspec: add-review-command gana independencia, wasm y lenguajes"
               }
             ],
             "schema_version": "brief.v1",
-            "source_hash": "5cc4f2c14a518b4f79f300baba794cd788862a3ba2c1dfd5dddbc0be0e3ee548",
+            "source_hash": "43e1772c3fa3e839a882cb35d37f5b6f4a82b1a75c0621736889a84fa478b9c5",
             "sources": [
               {
-                "detail": null,
+                "detail": ".beads/issues.jsonl does not exist",
                 "name": "beads",
-                "observed_at": "2026-12-14T15:46:14Z",
-                "staleness": "stale",
-                "status": "present"
+                "observed_at": null,
+                "staleness": "unknown",
+                "status": "missing"
               },
               {
                 "detail": null,
                 "name": "git",
-                "observed_at": "2026-12-16T00:25:52Z",
-                "staleness": "stale",
+                "observed_at": "2026-12-29T15:49:15Z",
+                "staleness": "fresh",
                 "status": "present"
               },
               {
                 "detail": null,
                 "name": "openspec",
-                "observed_at": "2026-11-30T12:16:13Z",
-                "staleness": "stale",
+                "observed_at": "2026-12-29T15:38:05Z",
+                "staleness": "fresh",
                 "status": "present"
               },
               {
                 "detail": null,
                 "name": "whisper",
-                "observed_at": "2026-11-25T18:47:21Z",
-                "staleness": "stale",
+                "observed_at": "2026-12-29T15:53:44Z",
+                "staleness": "fresh",
                 "status": "present"
               },
               {
@@ -179,6 +112,11 @@
               }
             },
             "warnings": [
+              {
+                "code": "beads_missing",
+                "detail": "missing .beads/issues.jsonl",
+                "source": "beads"
+              },
               {
                 "code": "curation_missing",
                 "detail": ".podras/curation.toml does not exist",
@@ -200,17 +138,96 @@
       },
       {
         "name": "bd",
-        "observed_at": "2026-12-24T19:46:22.641334151+00:00",
+        "observed_at": "2026-12-29T16:21:34.114150431+00:00",
         "staleness": "fresh",
         "payload": [
           {
             "comment_count": 0,
-            "created_at": "2026-12-14T15:46:14Z",
+            "created_at": "2026-12-29T16:05:34Z",
             "created_by": "t",
             "dependency_count": 0,
             "dependent_count": 0,
-            "description": "Native `.ddl/<tool>/` state lookup, upstream of dulce-de-leche ticket DDL-5e98.3.8 (epic DDL-5e98 \"dulce-de-leche\").\n\n## Lookup contract\nIn this tool's genesis-based config resolution, add one lookup step, in order:\n1. `KAYA_DIR` environment variable (explicit override);\n2. `.ddl/<tool>/` (the new relocated location);\n3. legacy location — still honoured, but emit a warning when used.\n\n## Background\nThe ddl fleet relocation (dulce-de-leche epic DDL-5e98, change `relocate-tool-state-into-dot-ddl`, decision D1) moves each owned tool's state files from its legacy root directory into `.ddl/<tool>/`, committed as real tracked files. After relocation this tool must find its state at the new path natively — no symlinks and no ddl-mediated `--dir` flags (agents and hooks invoke the tool directly).\n\nThis tool ships native lookup; its release then raises the relocation floor in ddl's tool registry (`MANAGED_TOOLS`), which lets repositories relocate this tool's state.\n",
-            "id": "kaya-0a8",
+            "description": "Session work: dedupe .beads/.ddl/beads (live store into .ddl/beads, hooks repointed), remove .wai symlink, turu init, ddl init --gates, ddl migrate --local for .dont, ddl agents sync, tools.toml diverge/dev declarations, README 5.1 front door, specodelic init, wai/dont/ah agents-doc surfaces.",
+            "id": "kaya-e5r",
+            "issue_type": "task",
+            "labels": [
+              "ddl",
+              "hygiene"
+            ],
+            "owner": "t@e",
+            "priority": 1,
+            "status": "open",
+            "title": "ddl doctor: resolve all fail/warn findings (beads relocation, agents sync, env divergences, README front door)",
+            "updated_at": "2026-12-29T16:05:34Z"
+          },
+          {
+            "comment_count": 0,
+            "created_at": "2026-12-29T16:21:33Z",
+            "created_by": "t",
+            "dependency_count": 0,
+            "dependent_count": 0,
+            "description": "`ddl init --gates` reports \"session-protocol written\" but the span disappears: the gates phase appends `SESSION-PROTOCOL:START/END` at the end of AGENTS.md, then a later step in the same run (beads-semantics render / DDL root-block re-render) rebuilds AGENTS.md and truncates everything after the DDL block. `ddl agents sync`'s root-block re-render drops it the same way. Reproduced on kaya @ ddl 0.16.0 three times. Fix: render the span as part of the DDL managed block, or make re-renders span-preserving (detect and carry trailing self-owned spans).\n",
+            "id": "kaya-bpo",
+            "issue_type": "bug",
+            "labels": [
+              "bug",
+              "ddl"
+            ],
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "ddl: init/sync re-render drops the appended SESSION-PROTOCOL span",
+            "updated_at": "2026-12-29T16:21:33Z"
+          },
+          {
+            "comment_count": 0,
+            "created_at": "2026-12-29T16:21:32Z",
+            "created_by": "t",
+            "dependency_count": 0,
+            "dependent_count": 0,
+            "description": "wai 2026.12.2 (and 0.13.x) reads only `.wai/` — `strings $(which wai)` has zero `.ddl/wai` hits. The `ddl.repo.root-clean` check errors while any `.wai` exists on disk together with tracked `.ddl/wai`, so kaya cannot satisfy the check without breaking wai (and the live pipeline run reads its state through `.wai`). Add native `.ddl/<tool>/` lookup to wai (same contract as kaya-0a8: env override, then `.ddl/<tool>/`, then legacy with warning), ship it, and raise wai's relocation floor in ddl's MANAGED_TOOLS. Until then kaya's root-clean wai clause is a documented, unavoidable fail; the tracked `.wai -> .ddl/wai` symlink is the working arrangement.\n",
+            "id": "kaya-7gr",
+            "issue_type": "task",
+            "labels": [
+              "ddl-5e98",
+              "upstream"
+            ],
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "wai: native .ddl/wai state lookup (upstream of DDL-5e98.3.6)",
+            "updated_at": "2026-12-29T16:21:32Z"
+          },
+          {
+            "acceptance_criteria": "Evaluation artifact exists naming: ingestion path, render path, marker discipline, reuse-vs-rebuild decision, and proposal or recorded rejection",
+            "comment_count": 0,
+            "created_at": "2026-12-29T16:04:50Z",
+            "created_by": "t",
+            "dependency_count": 0,
+            "dependent_count": 0,
+            "description": "Evaluation ticket — no commitment to build yet.\n\nContext: specodelic now ships three derived, deterministic graph views over any specodelic corpus's artifact ('spk graph --view states|precedence|wiring --format mermaid|dot|edges'): folded per-file state machines with distinct-source fan-in, cross-machine precedence sequences (guards as happens-before arrows, Constraint guards as frames), and satisfies wiring. All are derived-not-authored (graph-views D1/D3) — byte-stable TSV/mermaid/dot, no hand-maintained diagrams.\n\nQuestion: how should kaya consume this so it renders in docs? Evaluate at least:\n1. Corpus ingestion — kaya.adapters/ledger as the record for specodelic's graph artifact (edges TSV + lint/report envelopes) vs direct mdBook-time consumption (the specodelic 'just docs-graphs' precedent: generate into docs/src at build time, gitignored, never committed — graph-views build_time_generation).\n2. Render path — mermaid blocks in docs/src (mdbook preprocessor?) vs dot via gently (the D8 external renderer, ASCII/svg), vs both; where kaya.projection's generated-markers discipline applies so regeneration stays byte-safe with authored prose.\n3. Scope honesty — kaya's own corpus is specodelic-format; a docs page per capability machine + a precedence page is derivable today. Evaluate what belongs in kaya's record (events/observations of lint runs?) vs pure build-time derivation.\n4. Precedent check — specodelic's scripts/graph_views.py (states/trace/schema renderers consumed by its mdBook) is the working reference implementation; decide reuse vs kaya-side reimplementation.\n\nDeliverable: a short evaluation note (kaya record entry) with a recommendation and, if positive, an openspec change proposal in kaya. No implementation in this ticket.\n",
+            "id": "kaya-4dx",
+            "issue_type": "task",
+            "labels": [
+              "complexity:s",
+              "lane:design"
+            ],
+            "notes": "Provenance: created from the 2026-11-30 graph-views investigation — the three views ship in specodelic (spk graph --view states|precedence|wiring, deployed in openspec/specs/graph-views/spec.md via archived changes add-states-view and add-precedence-view; closed tickets specodelic-kl1o and specodelic-2jwb). Strongest reuse argument: specodelic's mdBook already consumes scripts/graph_views.py at build time (just docs-graphs — generated into docs/src, gitignored, never committed). Lane-1 note: must evaluate kaya-24c (specodelic adapter, deferred) as the ingestion vehicle — reject or adopt it explicitly. Overlap note: coordinate with specodelic-47gw.6 (kaya publication: generated dossier in docs + link check) before proposing.",
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "evaluate: render specodelic graph views (states/precedence/wiring) in kaya docs",
+            "updated_at": "2026-12-29T16:04:50Z"
+          },
+          {
+            "acceptance_criteria": "Native .ddl/<tool>/ lookup ships; release raises relocation floor in ddl MANAGED_TOOLS",
+            "comment_count": 0,
+            "created_at": "2026-12-29T16:04:48Z",
+            "created_by": "t",
+            "dependency_count": 0,
+            "dependent_count": 0,
+            "description": "Native `.ddl/<tool>/` state lookup, upstream of dulce-de-leche ticket DDL-5e98.3.8 (epic DDL-5e98 \"dulce-de-leche\").\n\n## Lookup contract\nIn this tool's genesis-based config resolution, add one lookup step, in order:\n1. `KAYA_DIR` environment variable (explicit override);\n2. `.ddl/<tool>/` (the new relocated location);\n3. legacy location — still honoured, but emit a warning when used.\n\n## Background\nThe ddl fleet relocation (dulce-de-leche epic DDL-5e98, change `relocate-tool-state-into-dot-ddl`, decision D1) moves each owned tool's state files from its legacy root directory into `.ddl/<tool>/`, committed as real tracked files. After relocation this tool must find its state at the new path natively — no symlinks and no ddl-mediated `--dir` flags (agents and hooks invoke the tool directly).\n\nThis tool ships native lookup; its release then raises the relocation floor in ddl's tool registry (`MANAGED_TOOLS`), which lets repositories relocate this tool's state.\n\n",
+            "id": "kaya-zeo",
             "issue_type": "task",
             "labels": [
               "ddl-5e98",
@@ -220,128 +237,539 @@
             "priority": 2,
             "status": "open",
             "title": "native .ddl/kaya/ state lookup (ddl DDL-5e98.3.8)",
-            "updated_at": "2026-12-14T15:46:14Z"
+            "updated_at": "2026-12-29T16:04:48Z"
           },
           {
-            "acceptance_criteria": "An evaluation artifact exists (kaya record entry or docs note) naming: chosen ingestion path, render path, marker/regeneration discipline, reuse-vs-rebuild decision vs scripts/graph_views.py, and either an openspec change proposal or a recorded rejection with reasons.",
+            "acceptance_criteria": "openspec archive add-review-command exitoso; openspec specs contiene kaya-review; ah check verde",
             "comment_count": 0,
-            "created_at": "2026-11-30T14:31:41Z",
+            "created_at": "2026-12-29T15:48:45Z",
             "created_by": "t",
-            "dependency_count": 0,
-            "dependent_count": 0,
-            "description": "Evaluation ticket — no commitment to build yet.\n\nContext: specodelic now ships three derived, deterministic graph views over any specodelic corpus's artifact ('spk graph --view states|precedence|wiring --format mermaid|dot|edges'): folded per-file state machines with distinct-source fan-in, cross-machine precedence sequences (guards as happens-before arrows, Constraint guards as frames), and satisfies wiring. All are derived-not-authored (graph-views D1/D3) — byte-stable TSV/mermaid/dot, no hand-maintained diagrams.\n\nQuestion: how should kaya consume this so it renders in docs? Evaluate at least:\n1. Corpus ingestion — kaya.adapters/ledger as the record for specodelic's graph artifact (edges TSV + lint/report envelopes) vs direct mdBook-time consumption (the specodelic 'just docs-graphs' precedent: generate into docs/src at build time, gitignored, never committed — graph-views build_time_generation).\n2. Render path — mermaid blocks in docs/src (mdbook preprocessor?) vs dot via gently (the D8 external renderer, ASCII/svg), vs both; where kaya.projection's generated-markers discipline applies so regeneration stays byte-safe with authored prose.\n3. Scope honesty — kaya's own corpus is specodelic-format; a docs page per capability machine + a precedence page is derivable today. Evaluate what belongs in kaya's record (events/observations of lint runs?) vs pure build-time derivation.\n4. Precedent check — specodelic's scripts/graph_views.py (states/trace/schema renderers consumed by its mdBook) is the working reference implementation; decide reuse vs kaya-side reimplementation.\n\nDeliverable: a short evaluation note (kaya record entry) with a recommendation and, if positive, an openspec change proposal in kaya. No implementation in this ticket.",
-            "estimated_minutes": 45,
-            "id": "kaya-kdj",
+            "dependencies": [
+              {
+                "created_at": "2026-12-29T15:48:45Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-5q5",
+                "issue_id": "kaya-lfe",
+                "metadata": "{}",
+                "type": "blocks"
+              }
+            ],
+            "dependency_count": 1,
+            "dependent_count": 1,
+            "description": "openspec archive add-review-command luego del merge del PR (5q5): mueve el change a archive y despliega el capability spec kaya-review (spec.md + layer sidecar) a openspec/specs/. Es el prerrequisito real de la cadena add-style-checks (kaya-vfh), que modifica ese capability. Validar con openspec validate y ah check post-archive.",
+            "estimated_minutes": 15,
+            "id": "kaya-lfe",
             "issue_type": "task",
             "labels": [
-              "complexity:s",
-              "lane:design"
+              "afk",
+              "change:add-review-command",
+              "complexity:s"
             ],
             "metadata": {
-              "base_commit": "47cfa26ec063bcf0c4f77b24d8c946296b6fe932",
-              "files": "[\"docs/src\",\"openspec/specs/docs-site/spec.md\"]"
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+              "files": [
+                "openspec/specs/kaya-review",
+                "openspec/changes/archive"
+              ]
             },
-            "notes": "Provenance: created from the 2026-11-30 graph-views investigation — the three views ship in specodelic (spk graph --view states|precedence|wiring, deployed in openspec/specs/graph-views/spec.md via archived changes add-states-view and add-precedence-view; closed tickets specodelic-kl1o and specodelic-2jwb). Strongest reuse argument: specodelic's mdBook already consumes scripts/graph_views.py at build time (just docs-graphs — generated into docs/src, gitignored, never committed). Lane-1 note: must evaluate kaya-24c (specodelic adapter, deferred) as the ingestion vehicle — reject or adopt it explicitly. Overlap note: coordinate with specodelic-47gw.6 (kaya publication: generated dossier in docs + link check) before proposing.",
             "owner": "t@e",
             "priority": 2,
             "status": "open",
-            "title": "evaluate: render specodelic graph views (states/precedence/wiring) in kaya docs",
-            "updated_at": "2026-11-30T14:45:19Z"
+            "title": "archive add-review-command: desplegar spec kaya-review",
+            "updated_at": "2026-12-29T15:48:45Z"
           },
           {
-            "comment_count": 1,
-            "created_at": "2026-11-16T16:54:56Z",
-            "created_by": "charly vibes",
+            "acceptance_criteria": "ah check verde; ci verde; PR mergeado",
+            "comment_count": 0,
+            "created_at": "2026-12-29T15:37:36Z",
+            "created_by": "t",
             "dependencies": [
               {
-                "created_at": "2026-11-16T16:54:56Z",
-                "created_by": "charly vibes",
-                "depends_on_id": "kaya-10k",
-                "issue_id": "kaya-24c",
+                "created_at": "2026-12-29T15:37:50Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-7g3",
+                "issue_id": "kaya-0ek",
+                "metadata": "{}",
+                "type": "blocks"
+              },
+              {
+                "created_at": "2026-12-29T15:37:49Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-vfh",
+                "issue_id": "kaya-0ek",
+                "metadata": "{}",
+                "type": "blocks"
+              },
+              {
+                "created_at": "2026-12-29T15:37:50Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-xz4",
+                "issue_id": "kaya-0ek",
+                "metadata": "{}",
+                "type": "blocks"
+              }
+            ],
+            "dependency_count": 3,
+            "dependent_count": 0,
+            "description": ".espectacular bindings por escenario, README/CHANGELOG, ah check --changes add-style-checks verde, just lint && just test + wasm-check, PR. Tasks 3.1-3.2.",
+            "estimated_minutes": 30,
+            "id": "kaya-0ek",
+            "issue_type": "task",
+            "labels": [
+              "afk",
+              "change:add-style-checks",
+              "complexity:s"
+            ],
+            "metadata": {
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+              "files": [
+                "README.md",
+                "CHANGELOG.md",
+                ".espectacular/",
+                "openspec/changes/add-style-checks"
+              ]
+            },
+            "notes": "HITL: merge del PR requiere autorización humana. Post-merge: openspec archive add-style-checks.",
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "bindings + PR (add-style-checks)",
+            "updated_at": "2026-12-29T15:48:27Z"
+          },
+          {
+            "acceptance_criteria": "disabled: nada flaggea; enabled: rojo, blanco y azul flaggea 1 serial-comma",
+            "comment_count": 0,
+            "created_at": "2026-12-29T15:37:35Z",
+            "created_by": "t",
+            "dependencies": [
+              {
+                "created_at": "2026-12-29T15:37:49Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-vfh",
+                "issue_id": "kaya-7g3",
                 "metadata": "{}",
                 "type": "blocks"
               }
             ],
             "dependency_count": 1,
-            "dependent_count": 0,
-            "description": "MVP-2, deferred per alignment decision 3. Consumes spk parse IR envelope per kaya-adapters per-source contract. Provenance: layer sidecar refs (kaya.<cap>.layer.<row>) - enables the layer-level Source upgrade path reserved in the Source schema.",
-            "estimated_minutes": 60,
-            "id": "kaya-24c",
+            "dependent_count": 1,
+            "description": "En serie de 3+ terminos separados por coma cerrada por conjuncion unica, flaggear coma faltante solo si el check esta habilitado (off por default: convencion, no error). Deteccion del patron de serie. Tasks 2.2.",
+            "estimated_minutes": 30,
+            "id": "kaya-7g3",
             "issue_type": "feature",
             "labels": [
-              "complexity:m",
-              "lane:afk"
+              "afk",
+              "change:add-style-checks",
+              "complexity:m"
             ],
             "metadata": {
-              "base_commit": "a07ac354a1ba10ec69ceee218682020ab4f22185",
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
               "files": [
-                "src/adapters/specodelic.rs"
+                "review/src/checks.rs"
               ]
             },
-            "notes": "kaya-kdj's lane-1 evaluation will consider this adapter as the ingestion vehicle for specodelic graph artifacts — expect an adopt/reject verdict there before this un-defers.",
-            "owner": "charly.vibes@proton.me",
-            "priority": 3,
-            "status": "deferred",
-            "title": "Specodelic adapter: import spk parse IR as events",
-            "updated_at": "2026-11-30T14:45:20Z"
+            "notes": "ANTI-GOAL: el check nace disabled — no habilitarlo por default para 'verlo funcionar'. file-headers. Regresión: cargo test completa.",
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "serial-comma opt-in (Strunk r2)",
+            "updated_at": "2026-12-29T15:48:27Z"
+          },
+          {
+            "acceptance_criteria": "cada escenario del spec tiene test contrat verde; metricas ARI intactas",
+            "comment_count": 0,
+            "created_at": "2026-12-29T15:37:35Z",
+            "created_by": "t",
+            "dependencies": [
+              {
+                "created_at": "2026-12-29T15:48:51Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-lfe",
+                "issue_id": "kaya-vfh",
+                "metadata": "{}",
+                "type": "blocks"
+              },
+              {
+                "created_at": "2026-12-29T15:37:48Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-5q5",
+                "issue_id": "kaya-vfh",
+                "metadata": "{}",
+                "type": "blocks"
+              }
+            ],
+            "dependency_count": 2,
+            "dependent_count": 3,
+            "description": "ReviewReport.flags (nombre + byte offset en prosa strippeada) + checks agnosticos: repeated-punctuation (runs de 2+ marcas identicas; ?! no flaggea), space-before-punctuation (antes de , ; : ! ?), double-space entre palabras en linea, unpaired-marks por tipo de par ((), [], {}, comillas rectas y smart). Envelope espeja flags. TDD: escenarios del spec add-style-checks en rojo. Tasks 1.1-1.2, 2.1.",
+            "estimated_minutes": 90,
+            "id": "kaya-vfh",
+            "issue_type": "feature",
+            "labels": [
+              "afk",
+              "change:add-style-checks",
+              "complexity:l"
+            ],
+            "metadata": {
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+              "files": [
+                "review/src/checks.rs",
+                "review/src/lib.rs"
+              ]
+            },
+            "notes": "ANTI-GOAL: no relajar escenarios del spec para pasar; los 8 escenarios de add-style-checks son contrato. Toca interfaz pública (ReviewReport.flags) por eso complexity l. file-headers en archivos nuevos. Regresión: cargo test completa.",
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "flags collection + higiene de puntuacion (4 checks)",
+            "updated_at": "2026-12-29T15:48:26Z"
+          },
+          {
+            "acceptance_criteria": "frases seed flaggean con reemplazo; perfil sin datos encuentra nada y el motor no cambia",
+            "comment_count": 0,
+            "created_at": "2026-12-29T15:37:35Z",
+            "created_by": "t",
+            "dependencies": [
+              {
+                "created_at": "2026-12-29T15:37:49Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-vfh",
+                "issue_id": "kaya-xz4",
+                "metadata": "{}",
+                "type": "blocks"
+              }
+            ],
+            "dependency_count": 1,
+            "dependent_count": 1,
+            "description": "Lookup frase -> reemplazo sugerido como dato del perfil (es primero): seed Strunk V ('the fact that', 'in many cases', 'due to' adverbial...) x 222 hidden-actions del motor mapeado ('achieve completion of'->'complete'). Flaggea cada ocurrencia en prosa strippeada con su reemplazo. Perfilar para es en delta posterior. Tasks 2.3.",
+            "estimated_minutes": 45,
+            "id": "kaya-xz4",
+            "issue_type": "feature",
+            "labels": [
+              "afk",
+              "change:add-style-checks",
+              "complexity:m"
+            ],
+            "metadata": {
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+              "files": [
+                "review/src/misuse.rs"
+              ]
+            },
+            "notes": "ANTI-GOAL: solo frases fijas del lexicon seed — nada que necesite POS. file-headers. Regresión: cargo test completa.",
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "misuse-lookup con datos en por perfil (Strunk V x hidden-actions)",
+            "updated_at": "2026-12-29T15:48:27Z"
+          },
+          {
+            "acceptance_criteria": "ah check verde; ci verde; PR mergeado",
+            "comment_count": 0,
+            "created_at": "2026-12-29T15:37:25Z",
+            "created_by": "t",
+            "dependencies": [
+              {
+                "created_at": "2026-12-29T15:37:48Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-c09",
+                "issue_id": "kaya-5q5",
+                "metadata": "{}",
+                "type": "blocks"
+              },
+              {
+                "created_at": "2026-12-29T15:37:48Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-h9g",
+                "issue_id": "kaya-5q5",
+                "metadata": "{}",
+                "type": "blocks"
+              }
+            ],
+            "dependency_count": 2,
+            "dependent_count": 2,
+            "description": ".espectacular bindings por escenario (overlay + .espectacular/kaya-review/*.toml), README: linea de comando kaya review + crate wasm-portable, CHANGELOG Unreleased. ah check --changes add-review-command verde; just lint && just test; PR. Tasks 4.1-4.3.",
+            "estimated_minutes": 45,
+            "id": "kaya-5q5",
+            "issue_type": "task",
+            "labels": [
+              "afk",
+              "change:add-review-command",
+              "complexity:m"
+            ],
+            "metadata": {
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+              "files": [
+                "README.md",
+                "CHANGELOG.md",
+                ".espectacular/",
+                "openspec/changes/add-review-command"
+              ]
+            },
+            "notes": "HITL: el merge del PR requiere autorización humana (push policy). Post-merge: openspec archive add-review-command (despliega el spec kaya-review) — prerrequisito real de add-style-checks. Acceptance ampliada: 'openspec archive add-review-command' sale 0.",
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "bindings .espectacular + README/CHANGELOG + PR (add-review-command)",
+            "updated_at": "2026-12-29T15:48:26Z"
+          },
+          {
+            "acceptance_criteria": "just wasm-check sale 0; just ci lo ejecuta",
+            "comment_count": 0,
+            "created_at": "2026-12-29T15:37:25Z",
+            "created_by": "t",
+            "dependencies": [
+              {
+                "created_at": "2026-12-29T15:37:47Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-ju5",
+                "issue_id": "kaya-c09",
+                "metadata": "{}",
+                "type": "blocks"
+              }
+            ],
+            "dependency_count": 1,
+            "dependent_count": 1,
+            "description": "Receta just wasm-check: cargo check -p kaya-review --target wasm32-unknown-unknown (sin feature toggles ni cfg stubs), wireada en just ci. Tasks 3.1-3.2.",
+            "estimated_minutes": 20,
+            "id": "kaya-c09",
+            "issue_type": "task",
+            "labels": [
+              "afk",
+              "change:add-review-command",
+              "complexity:s"
+            ],
+            "metadata": {
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+              "files": [
+                "justfile",
+                ".github/workflows/ci.yml"
+              ]
+            },
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "just wasm-check: gate wasm32-unknown-unknown en CI",
+            "updated_at": "2026-12-29T15:48:18Z"
+          },
+          {
+            "acceptance_criteria": "cargo test --test review verde + suite completa sin regresiones; wrapper sin helpers de analisis; envelope espeja los 9 campos + document",
+            "comment_count": 0,
+            "created_at": "2026-12-29T15:37:25Z",
+            "created_by": "t",
+            "dependencies": [
+              {
+                "created_at": "2026-12-29T15:37:47Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-ju5",
+                "issue_id": "kaya-h9g",
+                "metadata": "{}",
+                "type": "blocks"
+              },
+              {
+                "created_at": "2026-12-29T15:37:47Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-23t",
+                "issue_id": "kaya-h9g",
+                "metadata": "{}",
+                "type": "blocks"
+              }
+            ],
+            "dependency_count": 2,
+            "dependent_count": 1,
+            "description": "Cargo.toml: workspace + path dep kaya-review. Variante Review { document, language: auto|en|es (default auto) } en src/main.rs + dispatch. src/commands/review.rs = wrapper: read (missing-document/document-io, exit 1) -> core call -> envelope mapping, sin logica de analisis. tests/review.rs reconciliado con el spec aprobado (18 escenarios). Tasks 1.3, 2.1-2.4.",
+            "estimated_minutes": 90,
+            "id": "kaya-h9g",
+            "issue_type": "feature",
+            "labels": [
+              "afk",
+              "change:add-review-command",
+              "complexity:l"
+            ],
+            "metadata": {
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+              "files": [
+                "Cargo.toml",
+                "src/main.rs",
+                "src/commands/review.rs",
+                "src/commands/mod.rs",
+                "tests/review.rs"
+              ]
+            },
+            "notes": "ANTI-GOAL: no debilitar tests existentes; reconciliación de tests/review.rs solo por los 18 escenarios del spec. Sin cambios de comportamiento en otros comandos. file-headers en archivos nuevos.",
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "CLI kaya review: variante clap + wrapper fino + envelope",
+            "updated_at": "2026-12-29T15:48:17Z"
+          },
+          {
+            "acceptance_criteria": "tests del crate verde: 13 palabras/61 letras/grade 3/rank clear; tiers 1+1 con guard; prosa-only con markdown; clamp a 0",
+            "comment_count": 0,
+            "created_at": "2026-12-29T15:37:10Z",
+            "created_by": "t",
+            "dependencies": [
+              {
+                "created_at": "2026-12-29T15:37:10Z",
+                "created_by": "t",
+                "depends_on_id": "kaya-23t",
+                "issue_id": "kaya-ju5",
+                "metadata": "{}",
+                "type": "blocks"
+              }
+            ],
+            "dependency_count": 1,
+            "dependent_count": 2,
+            "description": "Pure functions sobre texto: review(&str, Language) -> ReviewReport (9 campos exactos del spec), strip_markdown (fences, inline spans, ](target)), split_sentences (. ! ? …; vacios descartados; fragmento final cuenta), ari (half-away-from-zero, clamp 0, guard div-cero), rank bands, flagged_sentences (guard 14 palabras, tiers separados). TDD: fixtures nombrados del spec en rojo primero. Tasks 1.2 + 2 (parte crate).",
+            "estimated_minutes": 120,
+            "id": "kaya-ju5",
+            "issue_type": "feature",
+            "labels": [
+              "afk",
+              "change:add-review-command",
+              "complexity:l"
+            ],
+            "metadata": {
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+              "files": [
+                "review/src/analysis.rs",
+                "review/src/lib.rs"
+              ]
+            },
+            "notes": "file-headers en archivos nuevos. Regresión: cargo test (suite completa) pass-to-pass.",
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "kaya-review: nucleo de analisis (extraccion markdown, ARI, rank, tiers)",
+            "updated_at": "2026-12-29T15:48:17Z"
+          },
+          {
+            "acceptance_criteria": "cargo test -p kaya-review: deteccion deterministica (es-heavy->es, en-heavy->en, empate->en), override explicito, refusal naming el codigo; cero dependencias en Cargo.toml del crate",
+            "comment_count": 0,
+            "created_at": "2026-12-29T15:36:56Z",
+            "created_by": "t",
+            "dependency_count": 0,
+            "dependent_count": 2,
+            "description": "Crate kaya-review (workspace member, cero deps): Language (English, Spanish) con perfiles de stopwords disjuntos enumerados en el spec, Language::detect (tokens trimmeados de bordes no-alfanumericos + lowercase Unicode, match exacto, higher count gana, empate/cero -> en), refusal unsupported-language para codigos desconocidos. TDD: tests del crate en rojo primero. Spec: openspec/changes/add-review-command specs (Language profiles / Language resolution / Language extensibility). Tasks 1.1.",
+            "estimated_minutes": 60,
+            "id": "kaya-23t",
+            "issue_type": "feature",
+            "labels": [
+              "afk",
+              "change:add-review-command",
+              "complexity:m"
+            ],
+            "metadata": {
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+              "files": [
+                "review/src/language.rs",
+                "review/src/lib.rs",
+                "review/Cargo.toml"
+              ]
+            },
+            "notes": "file-headers: los archivos nuevos llevan header Purpose/Responsibilities/Rationale (convención kaya).\nParked 2026-12-29T15:53Z (antes de arrancar). Done: spec add-review-command v2 validado (10 req/18 escenarios) + cadena de tickets filed (23t→ju5→h9g∥c09→5q5→lfe→vfh→…). Safe to resume from: uncommitted worktree sobre HEAD f81d89b — draft mono-idioma (tests/review.rs, src/commands/review.rs, mod.rs, main.rs) a reconciliar contra el spec (crate split + bilingüe); el spec es autoridad, el draft no. Próximo paso: bd claim kaya-23t, RED en review/ crate. Contexto de sesión en turu topic resume-kaya-23t.",
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "kaya-review: perfiles de lenguaje en/es + deteccion + refusal",
+            "updated_at": "2026-12-29T15:53:31Z"
           },
           {
             "comment_count": 0,
-            "created_at": "2026-11-16T16:54:55Z",
-            "created_by": "charly vibes",
-            "dependencies": [
-              {
-                "created_at": "2026-11-16T16:54:55Z",
-                "created_by": "charly vibes",
-                "depends_on_id": "kaya-10k",
-                "issue_id": "kaya-dt2",
-                "metadata": "{}",
-                "type": "blocks"
-              }
-            ],
-            "dependency_count": 1,
+            "created_at": "2026-12-29T13:49:20Z",
+            "created_by": "t",
+            "dependency_count": 0,
             "dependent_count": 0,
-            "description": "MVP-2, deferred per post-bootstrap alignment decision 3 (2026-11-16). Implements kaya-adapters scenarios for the dont source contract (claim store); provenance names dont claim ids. Spec scenarios already exist in kaya-adapters spec - no spec work needed. MVP-2 acceptance: capture alive under fleet-standard mandate.",
-            "estimated_minutes": 60,
-            "id": "kaya-dt2",
-            "issue_type": "feature",
-            "labels": [
-              "complexity:m",
-              "lane:afk"
-            ],
+            "description": "Umbrella del comando kaya review (métricas ARI + estilo). El trabajo vive en los hijos: add-review-command (kaya-23t, kaya-ju5, kaya-h9g, kaya-c09, kaya-5q5 + archive), add-style-checks (kaya-vfh, kaya-7g3, kaya-xz4, kaya-0ek). Specs: openspec/changes/add-review-command y add-style-checks. Este ticket no es schedulable — cerrar cuando los hijos terminen.",
+            "estimated_minutes": 0,
+            "id": "kaya-ac3",
+            "issue_type": "epic",
             "metadata": {
-              "base_commit": "a07ac354a1ba10ec69ceee218682020ab4f22185",
+              "base_commit": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
+              "estimate_exempt": "epic",
               "files": [
-                "src/adapters/dont.rs"
+                "openspec/changes/add-review-command",
+                "openspec/changes/add-style-checks"
               ]
             },
-            "owner": "charly.vibes@proton.me",
+            "owner": "t@e",
+            "priority": 2,
+            "status": "open",
+            "title": "Comando review: analizar el texto de un documento y rankearlo (ARI, estilo Hemingway)",
+            "updated_at": "2026-12-29T15:49:12Z"
+          },
+          {
+            "comment_count": 0,
+            "created_at": "2026-12-29T16:21:33Z",
+            "created_by": "t",
+            "dependency_count": 0,
+            "dependent_count": 0,
+            "description": "`turu sync` prepend rebuilt AGENTS.md and moved the nested `<!-- WAI:REFLECT:REF:START -->` wrapper (which `ddl agents sync` requires INSIDE the parent `WAI:START/END` unit — scanner absorbs nested pairs only within the parent span) to the top of the file, orphaning it. ddl then reports a spurious \"wai conflict file holds N differing block variants\". turu's writer should preserve nested foreign marker pairs in place.\n",
+            "id": "kaya-745",
+            "issue_type": "bug",
+            "labels": [
+              "bug",
+              "turu"
+            ],
+            "owner": "t@e",
             "priority": 3,
-            "status": "deferred",
-            "title": "Dont adapter: import claim store as events",
-            "updated_at": "2026-11-24T18:45:36Z"
+            "status": "open",
+            "title": "turu sync tears nested managed wrappers out of AGENTS.md",
+            "updated_at": "2026-12-29T16:21:33Z"
+          },
+          {
+            "comment_count": 0,
+            "created_at": "2026-12-29T16:21:33Z",
+            "created_by": "t",
+            "dependency_count": 0,
+            "dependent_count": 0,
+            "description": "`spk doctor` beads check (src/doctor.rs ~line 161) only accepts `root.join(\".beads/config.yaml\")`. In ddl-relocated repos (`.ddl/beads/`, bd driven via BEADS_DIR) it warns \"bd init\" forever. Probe `.ddl/beads/config.yaml` as well (or honor BEADS_DIR). BEADS_DIR=$PWD/.ddl/beads does not help — the check is path-based, not bd-based.\n",
+            "id": "kaya-spr",
+            "issue_type": "bug",
+            "labels": [
+              "bug",
+              "specodelic"
+            ],
+            "owner": "t@e",
+            "priority": 3,
+            "status": "open",
+            "title": "specodelic: beads probe hardcodes .beads/config.yaml",
+            "updated_at": "2026-12-29T16:21:33Z"
           }
         ]
       },
       {
         "name": "git",
-        "observed_at": "2026-12-24T19:46:22.655422795+00:00",
+        "observed_at": "2026-12-29T16:21:34.126160095+00:00",
         "staleness": "fresh",
         "payload": {
-          "ahead": null,
-          "behind": null,
-          "branch": "feat/standard-gate-enroll",
-          "dirty_files": 23,
-          "upstream_detail": "no upstream configured for this branch"
+          "ahead": 6,
+          "behind": 0,
+          "branch": "main",
+          "dirty_files": 36,
+          "upstream_detail": null
         }
       },
       {
         "name": "openspec",
-        "observed_at": "2026-12-24T19:46:22.856655543+00:00",
+        "observed_at": "2026-12-29T16:21:34.367509823+00:00",
         "staleness": "fresh",
         "payload": {
-          "active_changes": 9,
+          "active_changes": 11,
           "changes": [
+            {
+              "completedTasks": 0,
+              "lastModified": "2026-12-29T15:37:59.540Z",
+              "name": "add-review-command",
+              "status": "in-progress",
+              "totalTasks": 12
+            },
+            {
+              "completedTasks": 0,
+              "lastModified": "2026-12-29T15:37:59.540Z",
+              "name": "add-style-checks",
+              "status": "in-progress",
+              "totalTasks": 8
+            },
             {
               "completedTasks": 11,
               "lastModified": "2026-11-30T12:16:13.291Z",
