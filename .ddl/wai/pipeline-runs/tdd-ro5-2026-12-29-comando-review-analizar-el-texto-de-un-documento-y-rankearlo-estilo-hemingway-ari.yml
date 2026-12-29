@@ -1,0 +1,12 @@
+run_id: tdd-ro5-2026-12-29-comando-review-analizar-el-texto-de-un-documento-y-rankearlo-estilo-hemingway-ari
+pipeline: tdd-ro5
+topic: 'Comando review: analizar el texto de un documento y rankearlo (estilo Hemingway/ARI)'
+created_at: '2026-12-29T13:44:07.494194008+00:00'
+current_step: 3
+approvals: {}
+epic: null
+child_issues: []
+child_runs: []
+handoff_artifact: null
+bypasses: []
+degraded: null
