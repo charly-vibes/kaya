@@ -9,6 +9,72 @@ around their research record without leaving the CLI.
 
 ## ADDED Requirements
 
+### Requirement: Independent, wasm-portable core
+
+The analysis SHALL live in the `kaya-review` crate as pure functions over
+text: `review(&str, Language) -> ReviewReport` plus the extraction and
+scoring helpers — no filesystem, network, ledger, or clock access, and
+zero crate dependencies. The crate SHALL compile for
+`wasm32-unknown-unknown`. The CLI command SHALL be a thin wrapper: file
+read, core call, envelope mapping — nothing more.
+
+#### Scenario: The core compiles for wasm32-unknown-unknown
+
+- **WHEN** `cargo check -p kaya-review --target wasm32-unknown-unknown`
+  runs (wired into CI via the `wasm-check` just recipe)
+- **THEN** the check succeeds without feature toggles or cfg stubs
+
+#### Scenario: The CLI wrapper carries no analysis logic
+
+- **WHEN** the CLI command module is read
+- **THEN** it contains only file reading, core invocation, and envelope
+  mapping — every counting, scoring, and segmentation helper lives in
+  the `kaya-review` crate
+
+### Requirement: English and Spanish with an extensibility contract
+
+The core SHALL ship English and Spanish language profiles and SHALL
+resolve each review to one of them: explicit selection always wins; the
+default `auto` scores the document's lowercased words against each
+profile's stopword set and picks the higher scorer, with ties and
+signal-less documents defaulting to English — a documented rule. The
+resolved language SHALL appear as `language` in the report. The metric
+itself is language-agnostic: letters count every alphanumeric character
+(accents included), and sentence terminators `. ! ? …` serve both
+languages, so a profile carries stopword detection and future
+lexical-check hooks — never a different formula. Adding a language SHALL
+be one `Language` variant plus one profile entry and its tests. The core
+API SHALL refuse an unknown language code with the labeled failure
+`unsupported-language`, naming the code.
+
+#### Scenario: A Spanish document grades correctly
+
+- **WHEN** a Spanish document with accented words and inverted
+  punctuation (`¡Hola! … ¿Qué es esto?`) is reviewed
+- **THEN** accents count as letters, the inverted marks do not break
+  segmentation, and the envelope reports the exact prose metrics and
+  `language: "es"`
+
+#### Scenario: Detection follows the dominant stopword set
+
+- **WHEN** a document whose words are predominantly Spanish stopwords
+  (el, la, y, que…) is reviewed with the default `auto`
+- **THEN** the report resolves `language: "es"`; a document with a
+  higher English stopword count resolves `"en"`; a tie or a
+  signal-less document resolves `"en"` per the documented default
+
+#### Scenario: Explicit selection overrides detection
+
+- **WHEN** a Spanish-heavy document is reviewed with `--language en`
+- **THEN** the report resolves `language: "en"` — no detection runs
+
+#### Scenario: An unknown language code is refused
+
+- **WHEN** the core API is asked for a language code it does not ship
+  (for example `fr`)
+- **THEN** it refuses with the labeled failure `unsupported-language`,
+  naming the code
+
 ### Requirement: Markdown-aware prose extraction
 
 Review SHALL analyze prose only. Fenced code blocks (```-delimited lines)

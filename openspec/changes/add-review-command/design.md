@@ -39,17 +39,31 @@ the approved spec.
 
 ## Decisions
 
-- **Standalone command, no ledger**: review is an analysis primitive, not
-  a capture. It emits no events, so no event schema, adapter, or
-  projection changes — the blast radius stays at one module plus the two
-  dispatch lines. Alternative (recording a review event) rejected: it
-  would couple a pure function to the ledger's digest semantics and force
-  a `kaya init` precondition on every review.
-- **Analysis lives in `src/commands/review.rs`, not `src/`**: the helpers
-  (`strip_markdown`, `split_sentences`, `ari`, `rank`,
-  `flagged_sentences`) are command glue, not ledger-grade library code;
-  if a second caller ever needs them (e.g. reviewing during build), they
-  graduate to `src/` then — not before.
+- **The core is its own crate, `kaya-review`, a workspace member**: zero
+  dependencies, pure functions, `review(&str, Language) -> ReviewReport`.
+  Alternative (a `pub mod review` inside the `kaya` lib) rejected: the
+  lib pulls chrono/genesis-vibes/ulid/sha2, so a wasm consumer would
+  drag a research compiler into the browser for a string function, and
+  the text-analysis primitive would be versioned on the compiler's
+  release cadence. Independence is the requirement; a zero-dep crate is
+  the cheapest honest form of it — `cargo check -p kaya-review --target
+  wasm32-unknown-unknown` is the wasm gate, wired into CI via a
+  `wasm-check` just recipe.
+- **The metric stays language-agnostic**: `is_alphanumeric` already
+  counts `á é ñ`, and `. ! ? …` segment both languages — Spanish's
+  inverted `¡¿` are openers, not terminators, so they need no
+  segmentation rule. A language profile therefore carries stopword sets
+  (for detection) and future lexical-check hooks, never a different
+  formula. English and Spanish ship; French et al. are one variant +
+  one profile entry + tests away.
+- **Detection is stopword scoring with a documented default**: lowercase
+  the document's words, count hits in each profile's stopword set, pick
+  the higher scorer; ties and signal-less documents default to English.
+  Deterministic, allocation-cheap, no dependency on scripting heuristics
+  or unicode ranges that misclassify accented English. Explicit
+  `--language en|es` always overrides. Alternative (no detection,
+  explicit only) rejected: "works in English and Spanish" should not
+  demand configuration for the common case.
 - **Letters are `char::is_alphanumeric()`**, not ASCII `\w`: the corpus is
   Spanish-first, so `á é í ó ú ñ` must count as letters; ASCII word
   classes would misgrade accented prose. Digits count as letters, matching
@@ -65,8 +79,13 @@ the approved spec.
   their tail; the spec's prose extraction requirement doesn't promise
   more.
 - **`reading_time_seconds` is an integer, ceil'd**: `words/250·60` at
-  u64 precision avoids float leakage into the envelope; zero words
-  reports zero seconds.
+  u64 precision avoids float leakage into the report; zero words reports
+  zero seconds.
+- **The envelope mapping stays CLI-side**: `kaya-review` returns a plain
+  `ReviewReport` struct; the kaya CLI maps it onto its envelope JSON.
+  A future wasm consumer maps it onto whatever its host wants — serde
+  is deliberately absent from the crate until a serialization need is
+  real (adding `serde` behind a feature is additive).
 
 ## Risks / Trade-offs
 
@@ -81,9 +100,16 @@ the approved spec.
   `strip_markdown`.
 - **UTF-8 only**: a non-UTF-8 document refuses with `document-io` rather
   than lossy-decoding. Binary review is out of scope.
+- **Stopword sets are small and hand-curated** (~20 words per shipped
+  language): detection only needs a dominant-language signal, not
+  linguistic completeness. Growing a set is a data change inside the
+  profile, invisible to the contract.
+- **The report gains a `language` field**: an additive envelope change;
+  nothing else in the output shape moves.
 
 ## Open Questions
 
-- None blocking. The red tests in the worktree already encode the four
-  scenario shapes; the apply phase reconciles any drift against the
-  approved spec before going green.
+- None blocking. The red tests in the worktree already encode four of
+  the scenario shapes; the apply phase reconciles them against the
+  approved spec — including moving the single-language analysis helpers
+  into the `kaya-review` crate — before going green.
