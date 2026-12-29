@@ -45,10 +45,10 @@ kaya-h9g (CLI/wrapper), kaya-c09 (wasm gate), kaya-5q5 (bindings/PR).
 
 ## 3. Wasm gate (kaya-ac3)
 
-- [ ] 3.1 `just wasm-check`: `cargo check -p kaya-review --target
+- [x] 3.1 `just wasm-check`: `cargo check -p kaya-review --target
       wasm32-unknown-unknown` — succeeds with no feature toggles or cfg
       stubs.
-- [ ] 3.2 `wasm-check` wired into `just ci` so the portability gate runs
+- [x] 3.2 `wasm-check` wired into `just ci` so the portability gate runs
       in CI, not only locally.
 
 ## 4. Bindings, docs, ship (kaya-ac3)

@@ -30,6 +30,11 @@ fmt-check:
 lint: fmt-check
 	cargo clippy --all-targets --all-features -- -D warnings
 
+# The review core compiles standalone for wasm consumers: no feature
+# toggles, no cfg stubs (task 3.1, ticket kaya-c09).
+wasm-check:
+	cargo check -p kaya-review --target wasm32-unknown-unknown
+
 # === Docs ===
 
 # Copy the deployed capability specs and their layers into the book
@@ -102,7 +107,7 @@ spec-validate:
 # === CI ===
 
 # Full CI pipeline — the same command ci.yml runs
-ci: test lint docs validate spec-lint spec-validate impact-gate standard-gate
+ci: test lint wasm-check docs validate spec-lint spec-validate impact-gate standard-gate
 	@echo "✅ CI pipeline passed"
 
 # Fleet standard gate (fleet rollout DDL-3jm9): enrolled in `ddl gates standard`.
