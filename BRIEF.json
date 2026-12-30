@@ -1,38 +1,38 @@
 {
   "ok": true,
   "envelope_version": "0.1",
-  "cli_version": "0.5.0",
+  "cli_version": "0.5.1",
   "envelope_kind": "ok",
   "data": {
     "schema_version": "brief.v1",
-    "as_of": "2026-12-29",
-    "generated_at": "2026-12-29T16:21:33.412308736Z",
+    "as_of": "2026-12-30",
+    "generated_at": "2026-12-30T17:56:40.857094191Z",
     "sources": [
       {
         "name": "beads",
-        "status": "missing",
-        "observed_at": null,
-        "staleness": "unknown",
-        "detail": ".beads/issues.jsonl does not exist"
+        "status": "present",
+        "observed_at": "2026-12-30T17:56:40Z",
+        "staleness": "fresh",
+        "detail": null
       },
       {
         "name": "git",
         "status": "present",
-        "observed_at": "2026-12-29T15:49:15Z",
+        "observed_at": "2026-12-30T12:39:47Z",
         "staleness": "fresh",
         "detail": null
       },
       {
         "name": "openspec",
         "status": "present",
-        "observed_at": "2026-12-29T15:38:05Z",
+        "observed_at": "2026-12-29T23:33:19Z",
         "staleness": "fresh",
         "detail": null
       },
       {
         "name": "whisper",
         "status": "present",
-        "observed_at": "2026-12-29T15:53:44Z",
+        "observed_at": "2026-12-29T18:20:58Z",
         "staleness": "fresh",
         "detail": null
       },
@@ -50,64 +50,308 @@
     },
     "purpose_lite": null,
     "focus": [],
-    "in_flight": [],
-    "blocked": [],
-    "next": [],
+    "in_flight": [
+      {
+        "id": "kaya-bm6",
+        "title": "Release v0.5.0 never published: build-darwin cancelled twice (macos-13 pool starvation), publish skipped",
+        "status": "open",
+        "priority": 1,
+        "blocked_by": [],
+        "age_days": 0,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-e5r",
+        "title": "ddl doctor: resolve all fail/warn findings (beads relocation, agents sync, env divergences, README front door)",
+        "status": "open",
+        "priority": 1,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-0ek",
+        "title": "bindings + PR (add-style-checks)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [
+          "kaya-7g3",
+          "kaya-vfh",
+          "kaya-xz4"
+        ],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-4dx",
+        "title": "evaluate: render specodelic graph views (states/precedence/wiring) in kaya docs",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-7g3",
+        "title": "serial-comma opt-in (Strunk r2)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [
+          "kaya-vfh"
+        ],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-7gr",
+        "title": "wai: native .ddl/wai state lookup (upstream of DDL-5e98.3.6)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-ac3",
+        "title": "Comando review: analizar el texto de un documento y rankearlo (ARI, estilo Hemingway)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-bnb",
+        "title": "espectacular: kaya-event/kaya-model runners match zero tests (18 no-tests-ran)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-bpo",
+        "title": "ddl: init/sync re-render drops the appended SESSION-PROTOCOL span",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-vfh",
+        "title": "flags collection + higiene de puntuacion (4 checks)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-xz4",
+        "title": "misuse-lookup con datos en por perfil (Strunk V x hidden-actions)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [
+          "kaya-vfh"
+        ],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-zeo",
+        "title": "native .ddl/kaya/ state lookup (ddl DDL-5e98.3.8)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-745",
+        "title": "turu sync tears nested managed wrappers out of AGENTS.md",
+        "status": "open",
+        "priority": 3,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-spr",
+        "title": "specodelic: beads probe hardcodes .beads/config.yaml",
+        "status": "open",
+        "priority": 3,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      }
+    ],
+    "blocked": [
+      {
+        "id": "kaya-0ek",
+        "title": "bindings + PR (add-style-checks)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [
+          "kaya-7g3",
+          "kaya-vfh",
+          "kaya-xz4"
+        ],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-7g3",
+        "title": "serial-comma opt-in (Strunk r2)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [
+          "kaya-vfh"
+        ],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-xz4",
+        "title": "misuse-lookup con datos en por perfil (Strunk V x hidden-actions)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [
+          "kaya-vfh"
+        ],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      }
+    ],
+    "next": [
+      {
+        "id": "kaya-bm6",
+        "title": "Release v0.5.0 never published: build-darwin cancelled twice (macos-13 pool starvation), publish skipped",
+        "status": "open",
+        "priority": 1,
+        "blocked_by": [],
+        "age_days": 0,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-e5r",
+        "title": "ddl doctor: resolve all fail/warn findings (beads relocation, agents sync, env divergences, README front door)",
+        "status": "open",
+        "priority": 1,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-4dx",
+        "title": "evaluate: render specodelic graph views (states/precedence/wiring) in kaya docs",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-7gr",
+        "title": "wai: native .ddl/wai state lookup (upstream of DDL-5e98.3.6)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      },
+      {
+        "id": "kaya-ac3",
+        "title": "Comando review: analizar el texto de un documento y rankearlo (ARI, estilo Hemingway)",
+        "status": "open",
+        "priority": 2,
+        "blocked_by": [],
+        "age_days": 1,
+        "reason": null,
+        "confirmed_at": null
+      }
+    ],
     "parked": [],
     "needs_retriage": [],
     "recent": [
       {
-        "sha": "f81d89bef4d788b5c471460ee3824b357a68a156",
-        "committed_at": "2026-12-29T15:49:15Z",
-        "subject": "beads: fixes del issue-review (tracer-bullet rule of 5)",
+        "sha": "0cf98f21f3b19ee20a47868ad108bfd3d89ecbce",
+        "committed_at": "2026-12-30T12:39:47Z",
+        "subject": "chore: session close artifacts (handoff, pending-resume, whisper release notes)",
         "outcome": null
       },
       {
-        "sha": "9d50afcc44309165f9f40d32ac9dcd11291b738c",
-        "committed_at": "2026-12-29T15:38:05Z",
-        "subject": "beads: tickets de implementacion para add-review-command y add-style-checks",
+        "sha": "fd42ab1da69aa6773598047d0d65fea6f8bd2236",
+        "committed_at": "2026-12-30T12:26:19Z",
+        "subject": "release: version-require the kaya-review dependency for crates.io publishing (kaya-grk)",
         "outcome": null
       },
       {
-        "sha": "7b61501ac405b2a6bb1bb084592609aef4446104",
-        "committed_at": "2026-12-29T14:10:12Z",
-        "subject": "openspec: propose add-style-checks (revision de libros de estilo)",
+        "sha": "ef8961649a9e5752b3e6ca3910a39644025c0f00",
+        "committed_at": "2026-12-30T11:55:54Z",
+        "subject": "chore(record): capture scheduled snapshot",
         "outcome": null
       },
       {
-        "sha": "c6d1a5b0db3a5f95a708dfc133fa99f89ef97e09",
-        "committed_at": "2026-12-29T14:06:29Z",
-        "subject": "openspec: add-review-command endurece reglas (spec review)",
+        "sha": "08128ec02e54264eba32da2369bb2186e5a4b59e",
+        "committed_at": "2026-12-30T01:10:09Z",
+        "subject": "ci: build darwin on the macos-13 x64 pool (kaya-grk)",
         "outcome": null
       },
       {
-        "sha": "220a7a5d58d00966384421e1d89dc84609453082",
-        "committed_at": "2026-12-29T13:59:53Z",
-        "subject": "openspec: add-review-command gana independencia, wasm y lenguajes",
+        "sha": "cee9faf979958f24a8b41abb43db1cdfe3e47745",
+        "committed_at": "2026-12-30T00:35:25Z",
+        "subject": "ci: publish kaya-review before kaya-vibes on release (kaya-grk)",
         "outcome": null
       }
     ],
     "health": {
-      "status": "unknown",
-      "basis": "none",
-      "signals": [],
+      "status": "amber",
+      "basis": "signals",
+      "signals": [
+        {
+          "kind": "orphan_commits",
+          "reason": "9 commits in the 14-day window link no tracker id or open work-item path: 015febe4363f1034f12a3027088feaf52a54eabf (beads: tickets de implementacion para add-review-command y add-style-checks); 0cf98f21f3b19ee20a47868ad108bfd3d89ecbce (chore: session close artifacts (handoff, pending-resume, whisper release notes)); 28f8cfd123801a75a3fe190c9e030b6bfa5248f4 (openspec: propose add-style-checks (revision de libros de estilo)); 2f2d5672a5d549a986c59bb19b4ac8ff9d62c83d (openspec: add-review-command endurece reglas (spec review)); 82b10935643a6cff179abc55abc60abf3a9c8c44 (chore(record): capture scheduled snapshot); 8d3604e42b9cf7b0f4715982f9a9570d767f672d (beads: fixes del issue-review (tracer-bullet rule of 5)); 9847295f599471ea89dd09bd49c6f72bc537b1c7 (chore(record): capture scheduled snapshot); c3226cec4c459fa256ef4ac39357943886559bd3 (openspec: add-review-command gana independencia, wasm y lenguajes); ef8961649a9e5752b3e6ca3910a39644025c0f00 (chore(record): capture scheduled snapshot)"
+        },
+        {
+          "kind": "spec_change_without_bead",
+          "reason": "openspec changes link no tracker id: `add-style-checks` changed 1 days ago"
+        }
+      ],
       "owner": null,
-      "reason": null
+      "reason": "orphan_commits: 9 commits in the 14-day window link no tracker id or open work-item path: 015febe4363f1034f12a3027088feaf52a54eabf (beads: tickets de implementacion para add-review-command y add-style-checks); 0cf98f21f3b19ee20a47868ad108bfd3d89ecbce (chore: session close artifacts (handoff, pending-resume, whisper release notes)); 28f8cfd123801a75a3fe190c9e030b6bfa5248f4 (openspec: propose add-style-checks (revision de libros de estilo)); 2f2d5672a5d549a986c59bb19b4ac8ff9d62c83d (openspec: add-review-command endurece reglas (spec review)); 82b10935643a6cff179abc55abc60abf3a9c8c44 (chore(record): capture scheduled snapshot); 8d3604e42b9cf7b0f4715982f9a9570d767f672d (beads: fixes del issue-review (tracer-bullet rule of 5)); 9847295f599471ea89dd09bd49c6f72bc537b1c7 (chore(record): capture scheduled snapshot); c3226cec4c459fa256ef4ac39357943886559bd3 (openspec: add-review-command gana independencia, wasm y lenguajes); ef8961649a9e5752b3e6ca3910a39644025c0f00 (chore(record): capture scheduled snapshot); spec_change_without_bead: openspec changes link no tracker id: `add-style-checks` changed 1 days ago"
     },
     "truncation": {
       "applied": true,
       "omitted_counts": {
+        "next": 6,
         "recent": 195
       }
     },
-    "head_sha": "f81d89bef4d788b5c471460ee3824b357a68a156",
-    "source_hash": "43e1772c3fa3e839a882cb35d37f5b6f4a82b1a75c0621736889a84fa478b9c5",
+    "head_sha": "0cf98f21f3b19ee20a47868ad108bfd3d89ecbce",
+    "source_hash": "8261d9dbb3f37aeeca2c2ea4f9f9ef25e8a29acbf8d37c88d154cf558a003f30",
     "warnings": [
-      {
-        "source": "beads",
-        "code": "beads_missing",
-        "detail": "missing .beads/issues.jsonl"
-      },
       {
         "source": "curation",
         "code": "curation_missing",
