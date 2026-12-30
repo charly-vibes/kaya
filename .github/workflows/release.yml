@@ -90,7 +90,7 @@ jobs:
 
   build-darwin:
     name: Build macOS
-    runs-on: macos-latest
+    runs-on: macos-13 # x64 hosted pool: macos-latest arm64 capacity-constrained (see run 52647137722)
     timeout-minutes: 30
     permissions:
       contents: read
