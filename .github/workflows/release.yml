@@ -423,7 +423,11 @@ jobs:
             echo "::notice::crates.io publish is disabled (CARGO_REGISTRY_TOKEN not set); publish authorization is tracked in kaya-dgz."
             exit 0
           fi
-          cargo publish --allow-dirty --locked
+          # Workspace order: kaya-review first — kaya-vibes depends on it
+          # (path + version), and crates.io rejects a crate whose
+          # dependency is not yet published.
+          cargo publish --allow-dirty --locked -p kaya-review
+          cargo publish --allow-dirty --locked -p kaya-vibes
           echo "updated" > /tmp/channel-crates.status
 
       # DDL-9e7 (SEC-07): the run must not look successful while a
