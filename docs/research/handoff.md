@@ -9,4 +9,5 @@
 - kaya/Artifact/handoffs-2026-11-25-session-end — .wai/projects/kaya/handoffs/2026-11-25-session-end.md
 - kaya/Artifact/handoffs-2026-11-27-session-end — .wai/projects/kaya/handoffs/2026-11-27-session-end.md
 - kaya/Artifact/handoffs-2026-12-29-session-end — .wai/projects/kaya/handoffs/2026-12-29-session-end.md
+- kaya/Artifact/handoffs-2026-12-30-session-end — .wai/projects/kaya/handoffs/2026-12-30-session-end.md
 <!-- kaya:end generated:reuse-handoff.handoff -->

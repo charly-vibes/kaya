@@ -66,8 +66,10 @@ tests and in real use.
 - kaya/Artifact/075e627 — 075e627f267e3875c2418f871a0c476572a207ab
 - kaya/Artifact/08128ec — 08128ec02e54264eba32da2369bb2186e5a4b59e
 - kaya/Artifact/0cd2fd6 — 0cd2fd6af445980341e9687ca6ebb1b36882ba6c
+- kaya/Artifact/0cf98f2 — 0cf98f21f3b19ee20a47868ad108bfd3d89ecbce
 - kaya/Artifact/0e88748 — 0e8874821c7cf17a32587ff28d270e2818bccaad
 - kaya/Artifact/0f3b8b2 — 0f3b8b2c8a6476ca728476be3e5ec4484583dbe5
+- kaya/Artifact/10ca888 — 10ca888919d88b033741ae132c06c97d8ebfb89a
 - kaya/Artifact/10d7f0e — 10d7f0e96cfc704561cb3d9f7a2263e7a19c19bf
 - kaya/Artifact/1184cbf — 1184cbf80dac91c52f92cec2e27e3174b6f588b7
 - kaya/Artifact/14a0112 — 14a01124f02fca3122608c9d81418c21c145e623
@@ -120,6 +122,7 @@ tests and in real use.
 - kaya/Artifact/41fc61a — 41fc61af57bdd71af4fd9c99f514aa492ae6db74
 - kaya/Artifact/4227781 — 422778103fe0fc041b25eb779cc31cd09f177549
 - kaya/Artifact/42f618d — 42f618d59f7c67046fba80ddb31fbd29af53e19d
+- kaya/Artifact/4383e9a — 4383e9a0129e484b922066c451c7caa36b4b498f
 - kaya/Artifact/43b606f — 43b606f4b64d6efd6e8d7e33c040a0105b1430b7
 - kaya/Artifact/44165f4 — 44165f42e4af3c955f6307a00688497f92e29f4a
 - kaya/Artifact/449a102 — 449a102f3760670a2f654dc1923c76c7ef8d9bb0
@@ -171,6 +174,7 @@ tests and in real use.
 - kaya/Artifact/6ca120a — 6ca120a3048433384050f786778a908e8b4e8c44
 - kaya/Artifact/6d3d9cc — 6d3d9cced5d28563c97f8d81ff633e9726be82e7
 - kaya/Artifact/6dcd9d2 — 6dcd9d27d1c178bf1d6075e14a9232ae53dec0a0
+- kaya/Artifact/6faccab — 6faccab709aec23a6ecf6f054b764012bb834cb2
 - kaya/Artifact/7076e98 — 7076e988dfcc6539d087b6b7a3709774a68017ec
 - kaya/Artifact/709b72b — 709b72b8078df9bf0ad161fd1ea5863bf51414ab
 - kaya/Artifact/73277d9 — 73277d9d4964b1562d7f8f1a4c0da5c4e7a206e9
@@ -583,6 +587,7 @@ tests and in real use.
 - kaya/Artifact/fbd08ac — fbd08ac7a63976b3985b270856a4df7313d9f65c
 - kaya/Artifact/fbf8c2b — fbf8c2b3fe25380a18f6dd07b15d50170080fbb5
 - kaya/Artifact/fd022dd — fd022ddaddc612679f0e49c4800d252d1daae0bd
+- kaya/Artifact/fd42ab1 — fd42ab1da69aa6773598047d0d65fea6f8bd2236
 - kaya/Artifact/fde2cb5 — fde2cb5e826fc533c42ce74a7372e1f18d61fb0e
 - kaya/Artifact/fe33a0b — fe33a0b43706e8d0dac36e4b2b9d6dea8b56ca52
 - kaya/Artifact/fe7214b — fe7214bda7f62b1dcea1507fa36a7f239afecf11
@@ -600,6 +605,7 @@ tests and in real use.
 - kaya/Artifact/handoffs-2026-11-25-session-end — .wai/projects/kaya/handoffs/2026-11-25-session-end.md
 - kaya/Artifact/handoffs-2026-11-27-session-end — .wai/projects/kaya/handoffs/2026-11-27-session-end.md
 - kaya/Artifact/handoffs-2026-12-29-session-end — .wai/projects/kaya/handoffs/2026-12-29-session-end.md
+- kaya/Artifact/handoffs-2026-12-30-session-end — .wai/projects/kaya/handoffs/2026-12-30-session-end.md
 - kaya/Artifact/plans-2026-11-16-plan-kaya-10k-event-serde-parse-line-to-line-wi — .wai/projects/kaya/plans/2026-11-16-plan-kaya-10k-event-serde-parse-line-to-line-wi.md
 - kaya/Artifact/plans-2026-11-16-plan-kaya-5cg-render-question-hypothesis-runs-obs — .wai/projects/kaya/plans/2026-11-16-plan-kaya-5cg-render-question-hypothesis-runs-obs.md
 - kaya/Artifact/plans-2026-11-16-plan-kaya-5ea-one-requirement-proposal-budget-is — .wai/projects/kaya/plans/2026-11-16-plan-kaya-5ea-one-requirement-proposal-budget-is.md
@@ -1329,5 +1335,5 @@ tests and in real use.
 - kaya/Source/openspec-changes-add-core-research-record-specs-kaya-promotion-spec.md@43b606f — openspec/changes/add-core-research-record/specs/kaya-promotion/spec.md@43b606f
 - kaya/Source/wai-projects-kaya-designs-2026-11-16-post-bootstrap-alignment-consumers-mvp-1-accep.md@43b606f — .wai/projects/kaya/designs/2026-11-16-post-bootstrap-alignment-consumers-mvp-1-accep.md@43b606f
 
-_1281 nodes from 1422 events._
+_1287 nodes from 1428 events._
 <!-- kaya:end generated:orientation.research-map -->

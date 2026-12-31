@@ -31,7 +31,7 @@ _(none)_
 
 - kaya/Run/cargo-test-results
 
-### Artifact — 1263
+### Artifact — 1269
 
 - kaya/Artifact/0019b32
 - kaya/Artifact/0029641
@@ -45,8 +45,10 @@ _(none)_
 - kaya/Artifact/075e627
 - kaya/Artifact/08128ec
 - kaya/Artifact/0cd2fd6
+- kaya/Artifact/0cf98f2
 - kaya/Artifact/0e88748
 - kaya/Artifact/0f3b8b2
+- kaya/Artifact/10ca888
 - kaya/Artifact/10d7f0e
 - kaya/Artifact/1184cbf
 - kaya/Artifact/14a0112
@@ -99,6 +101,7 @@ _(none)_
 - kaya/Artifact/41fc61a
 - kaya/Artifact/4227781
 - kaya/Artifact/42f618d
+- kaya/Artifact/4383e9a
 - kaya/Artifact/43b606f
 - kaya/Artifact/44165f4
 - kaya/Artifact/449a102
@@ -150,6 +153,7 @@ _(none)_
 - kaya/Artifact/6ca120a
 - kaya/Artifact/6d3d9cc
 - kaya/Artifact/6dcd9d2
+- kaya/Artifact/6faccab
 - kaya/Artifact/7076e98
 - kaya/Artifact/709b72b
 - kaya/Artifact/73277d9
@@ -562,6 +566,7 @@ _(none)_
 - kaya/Artifact/fbd08ac
 - kaya/Artifact/fbf8c2b
 - kaya/Artifact/fd022dd
+- kaya/Artifact/fd42ab1
 - kaya/Artifact/fde2cb5
 - kaya/Artifact/fe33a0b
 - kaya/Artifact/fe7214b
@@ -579,6 +584,7 @@ _(none)_
 - kaya/Artifact/handoffs-2026-11-25-session-end
 - kaya/Artifact/handoffs-2026-11-27-session-end
 - kaya/Artifact/handoffs-2026-12-29-session-end
+- kaya/Artifact/handoffs-2026-12-30-session-end
 - kaya/Artifact/plans-2026-11-16-plan-kaya-10k-event-serde-parse-line-to-line-wi
 - kaya/Artifact/plans-2026-11-16-plan-kaya-5cg-render-question-hypothesis-runs-obs
 - kaya/Artifact/plans-2026-11-16-plan-kaya-5ea-one-requirement-proposal-budget-is
